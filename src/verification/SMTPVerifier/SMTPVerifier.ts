@@ -328,7 +328,6 @@ export class SMTPVerifier {
 			};
 
 			const onError = (error: Error) => {
-				console.log({ error });
 				cleanup();
 				reject(
 					new Error("An error occurred during connection opening", {

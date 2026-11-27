@@ -20,6 +20,7 @@ import { HTMLParserStrategy, PDFParserStrategy } from "../../crawling/parsers";
 import { EmailGenerator } from "./EmailGenerator";
 import { WebSearcher } from "../../search/WebSearcher";
 import { SerperClient } from "../../integrations";
+import { webSearcherQueryAddons } from "../../config";
 
 const INFERRED_EMAIL_SCORER_CONFIG = {
 	passingScore: 1,
@@ -111,6 +112,7 @@ describe("EmailGenerator integration", () => {
 		const domainConfidenceScorer = new DomainConfidenceScorer();
 		const webSearcher = new WebSearcher(
 			new SerperClient(process.env.SERPER_API_KEY!),
+			{ queryAddons: webSearcherQueryAddons },
 		);
 		const smtpVerifier = new SMTPVerifier(
 			"verification@example.com",

@@ -2,15 +2,20 @@ import { logger } from "../../infrastructure";
 import { WebSearchClient } from "../../integrations";
 import { WebSearchResult } from "../../types";
 
-const QUERY_ADDONS = ["filetype:pdf", "contact"];
+interface WebSearcherConfig {
+	queryAddons: string[];
+}
 
 export class WebSearcher {
 	private readonly serviceName = "WebSearcher";
 
-	constructor(private readonly webSearchClient: WebSearchClient) {}
+	constructor(
+		private readonly webSearchClient: WebSearchClient,
+		private readonly config: WebSearcherConfig,
+	) {}
 
 	private createSearchQueries(baseQuery: string): string[] {
-		return QUERY_ADDONS.map((addOn) => `${baseQuery} ${addOn}`);
+		return this.config.queryAddons.map((addOn) => `${baseQuery} ${addOn}`);
 	}
 
 	public async fetchResults(baseQuery: string): Promise<WebSearchResult[]> {

@@ -31,11 +31,11 @@ Create a .env file and transfer the mocked variables from the example .env to yo
 | `SERPER_API_KEY`       | API key used for web searches through Serper.        |
 | `SMTP_EHLO_HOSTNAME`   | Hostname sent in the SMTP `EHLO` command.            |
 | `SERVER_PORT`          | Port on which the HTTP server listens.               |
-| `SMOKE_TEST_FETCH_URL` | Url for smoke test purposes during fetching.         |
-| `LOG_LEVEL`            | Minimum log level needed to be met to produce log    |
 | `NODE_ENV`             | Environment setting                                  |
-| `SMOKE_TEST_EMAIL`     | Email for SMTPVerifier Smoke Testing                 |
+| `LOG_LEVEL`            | Minimum log level needed to be met to produce log    |
 | `RUN_LIVE_BENCHMARK`   | Set to `true` to run live benchmark tests.           |
+| `SMOKE_TEST_EMAIL`     | Email for SMTPVerifier Smoke Testing. `optional`     |
+| `SMOKE_TEST_FETCH_URL` | Url for fetching smoke tests. `optional`             |
 
 ## Run the server
 

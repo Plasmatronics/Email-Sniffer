@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { EmailGenerator } from "../src/application/EmailGenerator";
 import { DomainConfidenceScorer } from "../src/domain/DomainConfidenceScorer";
 import { DomainResultAndPatternAggregator } from "../src/email-inference/DomainResultAndPatternAggregator";
@@ -30,11 +30,10 @@ interface GoldenEntry {
 	goldenResults: string[];
 }
 
-async function createEmailGenerator(queryAddon: string): Promise<{
-	generator: EmailGenerator;
-	fetcher: PlaywrightWebsiteFetcher;
-}> {
-	const fetcher = await PlaywrightWebsiteFetcher.createFetcher({});
+function createEmailGenerator(
+	queryAddon: string,
+	fetcher: PlaywrightWebsiteFetcher,
+): EmailGenerator {
 	const websiteEmailCrawler = new WebsiteEmailCrawler(
 		[new HTMLParserStrategy(), new PDFParserStrategy()],
 		new EmailExtractor(new TextChunker(), new DocumentClamper()),
@@ -47,45 +46,47 @@ async function createEmailGenerator(queryAddon: string): Promise<{
 		queryAddons: [queryAddon],
 	});
 
-	return {
-		generator: new EmailGenerator(
-			{
-				mxRecordRetriever,
+	return new EmailGenerator(
+		{
+			mxRecordRetriever,
+			domainConfidenceScorer,
+			smtpVerifier: new SMTPVerifier(fromEmail, ehloHostName),
+			companyWebsiteEmailEvidenceCollector: new CompanyWebsiteCollector(
+				{ websiteCrawler: websiteEmailCrawler, domainConfidenceScorer },
+				{ numPagesToCrawl: 20 },
+			),
+			pdfEmailEvidenceCollector: new PdfSearchCollector({
+				websiteCrawler: websiteEmailCrawler,
 				domainConfidenceScorer,
-				smtpVerifier: new SMTPVerifier(fromEmail, ehloHostName),
-				companyWebsiteEmailEvidenceCollector: new CompanyWebsiteCollector(
-					{ websiteCrawler: websiteEmailCrawler, domainConfidenceScorer },
-					{ numPagesToCrawl: 20 },
-				),
-				pdfEmailEvidenceCollector: new PdfSearchCollector({
-					websiteCrawler: websiteEmailCrawler,
-					domainConfidenceScorer,
-					webSearcher,
-				}),
-				domainResultAndPatternAggregator: new DomainResultAndPatternAggregator(
-					mxRecordRetriever,
-				),
-				inferredEmailConfidenceScorer: new InferredEmailConfidenceScorer({
-					passingScore: 75,
-					weights: {
-						smtpWeight: 35,
-						domainWeight: 25,
-						patternWeight: 40,
-					},
-				}),
-			},
-			{
-				catchAllEmailLocalPart: "emailSnifferCatchAllTestingLocal",
-				numPatternsToVerify: 5,
-				numDomainsToVerify: 3,
-			},
-		),
-		fetcher,
-	};
+				webSearcher,
+			}),
+			domainResultAndPatternAggregator: new DomainResultAndPatternAggregator(
+				mxRecordRetriever,
+			),
+			inferredEmailConfidenceScorer: new InferredEmailConfidenceScorer({
+				passingScore: 75,
+				weights: {
+					smtpWeight: 35,
+					domainWeight: 25,
+					patternWeight: 40,
+				},
+			}),
+		},
+		{
+			catchAllEmailLocalPart: "emailSnifferCatchAllTestingLocal",
+			numPatternsToVerify: 5,
+			numDomainsToVerify: 3,
+		},
+	);
 }
 
 describe("searchQuery benchmark", () => {
 	const matchedByQuery = new Map<string, number>();
+	let fetcher: PlaywrightWebsiteFetcher | undefined;
+
+	beforeAll(async () => {
+		fetcher = await PlaywrightWebsiteFetcher.createFetcher({});
+	});
 
 	const cases: {
 		queryAddon: string;
@@ -102,39 +103,34 @@ describe("searchQuery benchmark", () => {
 	test.each(cases)(
 		"runs EmailGenerator for %s at %s",
 		async ({ queryAddon, companyUrl, entry }) => {
-			let fetcher: PlaywrightWebsiteFetcher | null = null;
-			try {
-				const generatorAndFetcher = await createEmailGenerator(queryAddon);
-				fetcher = generatorAndFetcher.fetcher;
-				const generator = generatorAndFetcher.generator;
+			if (!fetcher) throw new Error("Benchmark fetcher was not initialized");
 
-				const result = await generator.inferEmail({
-					firstName: entry.firstName,
-					lastName: entry.lastName,
-					companyUrl,
-				});
+			const generator = createEmailGenerator(queryAddon, fetcher);
+			const result = await generator.inferEmail({
+				firstName: entry.firstName,
+				lastName: entry.lastName,
+				companyUrl,
+			});
 
-				const matched =
-					result.success &&
-					entry.goldenResults.some(
-						(email) => email.toLowerCase() === result.inferredEmail,
-					);
+			const matched =
+				result.success &&
+				entry.goldenResults.some(
+					(email) => email.toLowerCase() === result.inferredEmail,
+				);
 
-				if (matched)
-					matchedByQuery.set(
-						queryAddon,
-						(matchedByQuery.get(queryAddon) ?? 0) + 1,
-					);
+			if (matched)
+				matchedByQuery.set(
+					queryAddon,
+					(matchedByQuery.get(queryAddon) ?? 0) + 1,
+				);
 
-				expect(result).toBeDefined();
-			} finally {
-				if (fetcher) await fetcher.close();
-			}
+			expect(result).toBeDefined();
 		},
 		500_000,
 	);
 
-	afterAll(() => {
+	afterAll(async () => {
+		await fetcher?.close();
 		for (const queryAddon of candidateQueryAddons)
 			console.info(
 				`searchQuery benchmark [${queryAddon}]: ${matchedByQuery.get(queryAddon) ?? 0}/${goldenDataSet.size} golden tests matched`,

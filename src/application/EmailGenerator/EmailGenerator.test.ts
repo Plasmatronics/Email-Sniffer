@@ -19,6 +19,7 @@ import { validateEmail } from "../../utils";
 import { EmailGenerator } from "./EmailGenerator";
 import { WebSearcher } from "../../search/WebSearcher";
 import { SerperClient } from "../../integrations";
+import { webSearcherQueryAddons } from "../../config";
 
 const COMPANY_URL = "https://example.com";
 const INFERRED_EMAIL_SCORER_CONFIG = {
@@ -45,6 +46,7 @@ function createGenerator() {
 	);
 	const webSearcher = new WebSearcher(
 		new SerperClient(process.env.SERPER_API_KEY!),
+		{ queryAddons: webSearcherQueryAddons },
 	);
 	vi.spyOn(webSearcher, "fetchResults").mockResolvedValue([]);
 	const companyWebsiteEmailEvidenceCollector = new CompanyWebsiteCollector(

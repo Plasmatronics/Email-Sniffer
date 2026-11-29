@@ -18,6 +18,7 @@ import type { WebSearchClient } from "../../../integrations";
 import type { WebSearchResult } from "../../../types";
 import { PdfSearchCollector } from "./PdfSearchCollector";
 import { logger } from "../../../infrastructure";
+import { webSearcherQueryAddons } from "../../../config";
 
 const COMPANY_URL = "https://example.com";
 const SEARCH_URL = "https://example.com/report.pdf";
@@ -30,7 +31,9 @@ const searchResult: WebSearchResult = {
 
 function createCollector() {
 	const webSearchClient: WebSearchClient = { search: vi.fn() };
-	const webSearcher = new WebSearcher(webSearchClient);
+	const webSearcher = new WebSearcher(webSearchClient, {
+		queryAddons: webSearcherQueryAddons,
+	});
 	const websiteCrawler = new WebsiteEmailCrawler(
 		[],
 		new EmailExtractor(new TextChunker(), new DocumentClamper()),

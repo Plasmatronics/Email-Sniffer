@@ -6,7 +6,9 @@ export default defineConfig({
 			...configDefaults.exclude,
 			"**/*.integration.test.ts",
 			"**/*.smoke.test.ts",
+			"**/*.benchmark.test.ts",
 		],
 		clearMocks: true,
+		passWithNoTests: true,
 	},
 });

@@ -1,4 +1,4 @@
-import { loadEnv } from "./src/config";
+import { loadEnv, webSearcherQueryAddons } from "./src/config";
 import express from "express";
 import z from "zod";
 import {
@@ -38,7 +38,9 @@ try {
 	process.exit(1);
 }
 
-const webSearcher = new WebSearcher(new SerperClient(apiKey));
+const webSearcher = new WebSearcher(new SerperClient(apiKey), {
+	queryAddons: webSearcherQueryAddons,
+});
 const websiteCrawler = new WebsiteEmailCrawler(
 	[new HTMLParserStrategy(), new PDFParserStrategy()],
 	new EmailExtractor(new TextChunker(), new DocumentClamper()),

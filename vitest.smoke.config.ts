@@ -7,5 +7,6 @@ export default defineConfig({
 	test: {
 		include: ["**/*.smoke.test.ts"],
 		clearMocks: true,
+		passWithNoTests: true,
 	},
 });

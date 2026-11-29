@@ -3,6 +3,7 @@ import type { WebSearchClient } from "../../integrations";
 import type { WebSearchResult } from "../../types";
 import { WebSearcher } from "./WebSearcher";
 import { logger } from "../../infrastructure";
+import { webSearcherQueryAddons } from "../../config";
 
 const pdfResult: WebSearchResult = {
 	title: "Example annual report",
@@ -26,7 +27,10 @@ describe("WebSearcher", () => {
 	test("searches for PDF and contact results", async () => {
 		search.mockResolvedValue([]);
 		vi.spyOn(console, "error").mockImplementation(() => {});
-		const searcher = new WebSearcher({ search });
+		const searcher = new WebSearcher(
+			{ search },
+			{ queryAddons: webSearcherQueryAddons },
+		);
 
 		await expect(searcher.fetchResults("Example Company")).resolves.toEqual([]);
 
@@ -40,7 +44,10 @@ describe("WebSearcher", () => {
 		search
 			.mockResolvedValueOnce([pdfResult])
 			.mockResolvedValueOnce([contactResult]);
-		const searcher = new WebSearcher({ search });
+		const searcher = new WebSearcher(
+			{ search },
+			{ queryAddons: webSearcherQueryAddons },
+		);
 
 		await expect(searcher.fetchResults("Example Company")).resolves.toEqual([
 			pdfResult,
@@ -54,7 +61,10 @@ describe("WebSearcher", () => {
 			.mockRejectedValueOnce(searchError)
 			.mockResolvedValueOnce([contactResult]);
 		const warn = vi.spyOn(logger, "warn").mockImplementation(() => logger);
-		const searcher = new WebSearcher({ search });
+		const searcher = new WebSearcher(
+			{ search },
+			{ queryAddons: webSearcherQueryAddons },
+		);
 
 		await expect(searcher.fetchResults("Example Company")).resolves.toEqual([
 			contactResult,
@@ -68,7 +78,10 @@ describe("WebSearcher", () => {
 	test("returns no results when every query fails", async () => {
 		search.mockRejectedValue(new Error("Search request failed"));
 		vi.spyOn(console, "error").mockImplementation(() => {});
-		const searcher = new WebSearcher({ search });
+		const searcher = new WebSearcher(
+			{ search },
+			{ queryAddons: webSearcherQueryAddons },
+		);
 
 		await expect(searcher.fetchResults("Example Company")).resolves.toEqual([]);
 	});
@@ -76,7 +89,10 @@ describe("WebSearcher", () => {
 	test("returns no results when successful queries return no results", async () => {
 		search.mockResolvedValue([]);
 		vi.spyOn(console, "error").mockImplementation(() => {});
-		const searcher = new WebSearcher({ search });
+		const searcher = new WebSearcher(
+			{ search },
+			{ queryAddons: webSearcherQueryAddons },
+		);
 
 		await expect(searcher.fetchResults("Example Company")).resolves.toEqual([]);
 	});

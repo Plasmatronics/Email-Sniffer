@@ -7,5 +7,6 @@ export default defineConfig({
 	test: {
 		include: ["**/*.integration.test.ts"],
 		clearMocks: true,
+		passWithNoTests: true,
 	},
 });

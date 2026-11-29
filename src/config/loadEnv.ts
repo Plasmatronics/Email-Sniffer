@@ -7,10 +7,11 @@ export interface EnvConfig {
 	ehloHostName: string;
 	serverPort: number;
 	apiKey: string;
-	smokeTestFetchUrl: string;
-	logLevel: string;
 	nodeEnv: string;
-	smokeTestEmail: string;
+	logLevel: string;
+	runLiveBenchmark: string;
+	smokeTestEmail?: string;
+	smokeTestFetchUrl?: string;
 }
 
 export function loadEnv(): Readonly<EnvConfig> {
@@ -23,6 +24,7 @@ export function loadEnv(): Readonly<EnvConfig> {
 		LOG_LEVEL: logLevel,
 		NODE_ENV: nodeEnv,
 		SMOKE_TEST_EMAIL: smokeTestEmail,
+		RUN_LIVE_BENCHMARK: runLiveBenchmark,
 	} = process.env;
 
 	if (!fromEmail)
@@ -33,13 +35,7 @@ export function loadEnv(): Readonly<EnvConfig> {
 		throw new Error("Missing configuration variable for SERVER_PORT");
 	if (!apiKey)
 		throw new Error("Missing configuration variable for SERPER_API_KEY");
-	if (!smokeTestFetchUrl)
-		throw new Error("Missing configuration variable for SMOKE_TEST_FETCH_URL");
-	if (!logLevel)
-		throw new Error("Missing configuration variable for LOG_LEVEL");
 	if (!nodeEnv) throw new Error("Missing configuration variable for NODE_ENV");
-	if (!smokeTestEmail)
-		throw new Error("Missing configuration variable for SMOKE_TEST_EMAIL");
 
 	const serverPortNumber = Number(serverPort);
 	if (
@@ -55,9 +51,10 @@ export function loadEnv(): Readonly<EnvConfig> {
 		ehloHostName,
 		serverPort: serverPortNumber,
 		apiKey,
-		smokeTestFetchUrl,
-		logLevel,
 		nodeEnv,
+		smokeTestFetchUrl,
 		smokeTestEmail,
+		logLevel: logLevel ?? "info",
+		runLiveBenchmark: runLiveBenchmark ?? "false",
 	});
 }

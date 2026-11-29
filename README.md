@@ -90,7 +90,7 @@ The endpoint returns `200` when all vital integrations are healthy and `503` oth
 
 ## Project structure
 
-- `benchmarks` â€” Golden datasets and live search-query benchmark tests
+- `benchmarks` — Golden datasets and live search-query benchmark tests
 - `server.ts` — Express server setup and dependency wiring
 - `src/application` — Application-level orchestration, including email generation
 
@@ -107,16 +107,6 @@ The endpoint returns `200` when all vital integrations are healthy and `503` oth
 - `src/types` — Shared TypeScript types
 - `src/utils` — Environment loading and reusable URL/email utilities
 - `src/verification` — SMTP and MX-record verification
-
-## Benchmarks
-
-Live benchmark tests are skipped unless `RUN_LIVE_BENCHMARK=true` is set in `.env`.
-
-Run them with:
-
-```bash
-npx vitest run --config vitest.benchmark.config.ts
-```
 
 ## License
 

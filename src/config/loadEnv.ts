@@ -11,6 +11,7 @@ export interface EnvConfig {
 	logLevel: string;
 	nodeEnv: string;
 	smokeTestEmail: string;
+	runLiveBenchmark: string;
 }
 
 export function loadEnv(): Readonly<EnvConfig> {
@@ -23,6 +24,7 @@ export function loadEnv(): Readonly<EnvConfig> {
 		LOG_LEVEL: logLevel,
 		NODE_ENV: nodeEnv,
 		SMOKE_TEST_EMAIL: smokeTestEmail,
+		RUN_LIVE_BENCHMARK: runLiveBenchmark,
 	} = process.env;
 
 	if (!fromEmail)
@@ -40,6 +42,8 @@ export function loadEnv(): Readonly<EnvConfig> {
 	if (!nodeEnv) throw new Error("Missing configuration variable for NODE_ENV");
 	if (!smokeTestEmail)
 		throw new Error("Missing configuration variable for SMOKE_TEST_EMAIL");
+	if (!runLiveBenchmark)
+		throw new Error("Missing configuration variable for RUN_LIVE_BENCHMARK");
 
 	const serverPortNumber = Number(serverPort);
 	if (
@@ -59,5 +63,6 @@ export function loadEnv(): Readonly<EnvConfig> {
 		logLevel,
 		nodeEnv,
 		smokeTestEmail,
+		runLiveBenchmark,
 	});
 }

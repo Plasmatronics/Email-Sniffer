@@ -26,6 +26,9 @@ dist-ssr
 *.env
 *.pem
 
+# Benchmark datasets and metadata
+benchmarks/**/*.golden.ts
+
 *storybook.log
 storybook-static
 

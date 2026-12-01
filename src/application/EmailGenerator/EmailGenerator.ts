@@ -222,7 +222,7 @@ export class EmailGenerator {
 						firstName,
 						lastName,
 					);
-					const email = `${emailLocalPart}@${domain.domain}`;
+					const email = `${emailLocalPart}@${domain.domain}`.toLowerCase();
 
 					return {
 						catchAll: domain.catchAll,

@@ -23,6 +23,6 @@ describe.skipIf(!recipient)("SMTPVerifier smoke tests", () => {
 			mxRecords,
 		);
 
-		expect(["accepted", "rejected", "unknown"]).toContain(result.status);
+		expect(["accepted"]).toContain(result.status);
 	}, 20_000);
 });

@@ -28,6 +28,7 @@ dist-ssr
 
 # Benchmark datasets and metadata
 benchmarks/**/*.golden.ts
+benchmarks/**/*.jsonl
 
 *storybook.log
 storybook-static

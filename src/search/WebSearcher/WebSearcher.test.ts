@@ -36,7 +36,7 @@ describe("WebSearcher", () => {
 
 		expect(search.mock.calls).toEqual([
 			["Example Company filetype:pdf"],
-			["Example Company contact"],
+			["Example Company email"],
 		]);
 	});
 

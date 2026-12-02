@@ -28,7 +28,7 @@ export interface EmailGeneratorDependencies {
 	inferredEmailConfidenceScorer: InferredEmailConfidenceScorer;
 }
 
-export interface EmailGeneratorOptions {
+export interface EmailGeneratorConfig {
 	catchAllEmailLocalPart: string;
 	numPatternsToVerify: number;
 	numDomainsToVerify: number;

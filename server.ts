@@ -1,4 +1,10 @@
-import { loadEnv, webSearcherQueryAddons } from "./src/config";
+import {
+	companyWebsiteCollectionConfig,
+	emailGeneratorConfig,
+	inferredEmailConfidenceScorerConfig,
+	loadEnv,
+	webSearcherQueryAddons,
+} from "./src/config";
 import express from "express";
 import z from "zod";
 import {
@@ -59,7 +65,7 @@ const emailGenerator = new EmailGenerator(
 		}),
 		companyWebsiteEmailEvidenceCollector: new CompanyWebsiteCollector(
 			{ websiteCrawler, domainConfidenceScorer },
-			{ numPagesToCrawl: 20 },
+			companyWebsiteCollectionConfig,
 		),
 		smtpVerifier: new SMTPVerifier(fromEmail, ehloHostName),
 		domainResultAndPatternAggregator: new DomainResultAndPatternAggregator(
@@ -67,20 +73,11 @@ const emailGenerator = new EmailGenerator(
 		),
 		mxRecordRetriever,
 		domainConfidenceScorer,
-		inferredEmailConfidenceScorer: new InferredEmailConfidenceScorer({
-			passingScore: 75,
-			weights: {
-				smtpWeight: 35,
-				domainWeight: 25,
-				patternWeight: 40,
-			},
-		}),
+		inferredEmailConfidenceScorer: new InferredEmailConfidenceScorer(
+			inferredEmailConfidenceScorerConfig,
+		),
 	},
-	{
-		catchAllEmailLocalPart: "emailSnifferCatchAllTestingLocal",
-		numPatternsToVerify: 5,
-		numDomainsToVerify: 3,
-	},
+	emailGeneratorConfig,
 );
 
 const app = express();

@@ -10,7 +10,7 @@ import {
 	DomainResults,
 	EmailGeneratorDependencies,
 	EmailInferenceResults,
-	EmailGeneratorOptions,
+	emailGeneratorConfig,
 	SearchInformation,
 	EmailInferenceCandidate,
 } from "./EmailGenerator.types";
@@ -20,7 +20,7 @@ export class EmailGenerator {
 
 	constructor(
 		private readonly dependencies: EmailGeneratorDependencies,
-		private readonly options: EmailGeneratorOptions,
+		private readonly options: emailGeneratorConfig,
 	) {}
 
 	async inferEmail(

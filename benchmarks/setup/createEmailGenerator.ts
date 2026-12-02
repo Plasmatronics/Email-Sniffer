@@ -1,0 +1,73 @@
+import {
+	CompanyWebsiteCollector,
+	DocumentClamper,
+	DomainConfidenceScorer,
+	DomainResultAndPatternAggregator,
+	EmailExtractor,
+	EmailGenerator,
+	EmailPatternInferrer,
+	HTMLParserStrategy,
+	InferredEmailConfidenceScorer,
+	MXRecordRetriever,
+	PDFParserStrategy,
+	PdfSearchCollector,
+	PlaywrightWebsiteFetcher,
+	SerperClient,
+	SMTPVerifier,
+	TextChunker,
+	WebSearcher,
+	WebsiteEmailCrawler,
+} from "../../src";
+import {
+	companyWebsiteCollectionConfig,
+	Configurables,
+	emailGeneratorConfig,
+	inferredEmailConfidenceScorerConfig,
+	loadEnv,
+	webSearcherQueryAddons,
+} from "../../src/config";
+
+const { fromEmail, ehloHostName, apiKey } = loadEnv();
+
+export function createEmailGenerator(
+	fetcher: PlaywrightWebsiteFetcher,
+	configurables: Partial<Configurables>,
+): EmailGenerator {
+	const websiteEmailCrawler = new WebsiteEmailCrawler(
+		[new HTMLParserStrategy(), new PDFParserStrategy()],
+		new EmailExtractor(new TextChunker(), new DocumentClamper()),
+		new EmailPatternInferrer(new TextChunker()),
+		fetcher,
+	);
+	const mxRecordRetriever = new MXRecordRetriever();
+	const domainConfidenceScorer = new DomainConfidenceScorer();
+	const webSearcher = new WebSearcher(new SerperClient(apiKey!), {
+		queryAddons: configurables.webSearcherQueryAddons ?? webSearcherQueryAddons,
+	});
+
+	return new EmailGenerator(
+		{
+			mxRecordRetriever,
+			domainConfidenceScorer,
+			smtpVerifier: new SMTPVerifier(fromEmail, ehloHostName),
+			companyWebsiteEmailEvidenceCollector: new CompanyWebsiteCollector(
+				{ websiteCrawler: websiteEmailCrawler, domainConfidenceScorer },
+				configurables.companyWebsiteCollectionConfig ??
+					companyWebsiteCollectionConfig,
+			),
+			pdfEmailEvidenceCollector: new PdfSearchCollector({
+				websiteCrawler: websiteEmailCrawler,
+				domainConfidenceScorer,
+				webSearcher,
+			}),
+			domainResultAndPatternAggregator: new DomainResultAndPatternAggregator(
+				mxRecordRetriever,
+			),
+			inferredEmailConfidenceScorer: new InferredEmailConfidenceScorer(
+				configurables.inferredEmailConfidenceScorerConfig ??
+					inferredEmailConfidenceScorerConfig,
+			),
+		},
+		configurables.emailGeneratorConfig ?? emailGeneratorConfig,
+	);
+}

@@ -82,7 +82,7 @@ describe("PlaywrightWebsiteFetcher", () => {
 		expect(browser.newPage).toHaveBeenCalledOnce();
 		expect(launch).toHaveBeenCalled();
 		expect(page.goto).toHaveBeenCalledWith("https://example.com", {
-			waitUntil: "load",
+			waitUntil: "domcontentloaded",
 			timeout: 5_000,
 		});
 	});

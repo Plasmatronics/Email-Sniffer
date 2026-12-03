@@ -22,7 +22,7 @@ import {
 	SnifferIntegration,
 	EmailPatternInferrer,
 	WebSearcher,
-	PdfSearchCollector,
+	WebSearchCollector,
 	CompanyWebsiteCollector,
 	DomainResultAndPatternAggregator,
 	InferredEmailConfidenceScorer,
@@ -58,7 +58,7 @@ const mxRecordRetriever = new MXRecordRetriever();
 
 const emailGenerator = new EmailGenerator(
 	{
-		pdfEmailEvidenceCollector: new PdfSearchCollector({
+		webSearchEmailEvidenceCollector: new WebSearchCollector({
 			webSearcher,
 			websiteCrawler,
 			domainConfidenceScorer,

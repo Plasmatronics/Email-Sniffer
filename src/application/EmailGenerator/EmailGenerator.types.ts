@@ -3,7 +3,7 @@ import { DomainConfidenceScorer } from "../../domain/DomainConfidenceScorer";
 import { DomainResultAndPatternAggregator } from "../../email-inference/DomainResultAndPatternAggregator";
 import {
 	CompanyWebsiteCollector,
-	PdfSearchCollector,
+	WebSearchCollector,
 } from "../../evidence/EmailEvidenceCollector";
 import { InferredEmailConfidenceScorer } from "../../email-inference/InferredEmailConfidenceScorer";
 import { MXRecordRetriever } from "../../verification/MXRecordRetriever";
@@ -19,7 +19,7 @@ export interface SearchInformation {
 }
 
 export interface EmailGeneratorDependencies {
-	pdfEmailEvidenceCollector: PdfSearchCollector;
+	webSearchEmailEvidenceCollector: WebSearchCollector;
 	companyWebsiteEmailEvidenceCollector: CompanyWebsiteCollector;
 	smtpVerifier: SMTPVerifier;
 	domainResultAndPatternAggregator: DomainResultAndPatternAggregator;

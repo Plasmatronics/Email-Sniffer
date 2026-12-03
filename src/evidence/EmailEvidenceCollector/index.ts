@@ -1,3 +1,3 @@
 export * from "./CompanyWebsiteCollector";
-export * from "./PdfSearchCollector";
+export * from "./WebSearchCollector";
 export * from "./EmailEvidenceCollector";

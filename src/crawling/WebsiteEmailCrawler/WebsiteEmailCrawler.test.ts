@@ -128,6 +128,61 @@ describe("WebsiteEmailCrawler", () => {
 		]);
 	});
 
+	test("traverses www and non-www variants of the same host", async () => {
+		parse
+			.mockResolvedValueOnce({
+				links: ["https://www.example.com/privacy"],
+				text: "",
+			})
+			.mockResolvedValue({ links: [], text: "" });
+		const crawler = createCrawler();
+
+		await crawler.crawl(SEED_URL, crawlConfig(2));
+
+		expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+			SEED_URL,
+			"https://www.example.com/privacy",
+		]);
+	});
+
+	test("does not crawl the same page through different locale URLs", async () => {
+		parse
+			.mockResolvedValueOnce({
+				links: ["/en/about", "/ru/about", "/about?lang=en"],
+				text: "",
+			})
+			.mockResolvedValue({ links: [], text: "" });
+		const crawler = createCrawler();
+
+		await crawler.crawl(SEED_URL, crawlConfig(5));
+
+		expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+			SEED_URL,
+			"https://example.com/en/about",
+		]);
+	});
+
+	test("does not crawl locale segments nested in a path", async () => {
+		parse
+			.mockResolvedValueOnce({
+				links: [
+					"/global/en/privacy/overview/",
+					"/global/it/privacy/overview/",
+					"/global/zh-tw/privacy/overview/",
+				],
+				text: "",
+			})
+			.mockResolvedValue({ links: [], text: "" });
+		const crawler = createCrawler();
+
+		await crawler.crawl(SEED_URL, crawlConfig(5));
+
+		expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+			SEED_URL,
+			"https://example.com/global/en/privacy/overview/",
+		]);
+	});
+
 	test("visits higher-weighted pages first", async () => {
 		parse
 			.mockResolvedValueOnce({

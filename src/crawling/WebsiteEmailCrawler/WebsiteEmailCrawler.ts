@@ -16,6 +16,8 @@ export const MAX_ALLOWED_PAGE_ATTEMPTS = 50;
 const MAX_ALLOWED_PAGES = 20;
 const MIN_ALLOWED_PAGES = 1;
 const MAX_CONTENT_LENGTH = 10_000_000;
+const LOCALE_PATH_SEGMENT = /^[a-z]{2}(?:-[a-z]{2})?$/i;
+const LOCALE_QUERY_PARAMETERS = new Set(["lang", "locale", "language"]);
 
 export interface WebsiteEmailCrawlerConfig extends WebsiteFetcherConfig {
 	maxPages: number;
@@ -74,7 +76,7 @@ export class WebsiteEmailCrawler {
 		const seen = new Set<string>();
 		const maxHeap = new MaxHeap<[string, number]>((a, b) => a[1] - b[1]);
 		maxHeap.push([url, 100]);
-		seen.add(url);
+		seen.add(this.getCrawlKey(url));
 
 		while (maxHeap.size) {
 			if (
@@ -149,8 +151,9 @@ export class WebsiteEmailCrawler {
 			);
 
 			for (const nextLink of traversableLinks) {
-				if (seen.has(nextLink)) continue;
-				seen.add(nextLink);
+				const crawlKey = this.getCrawlKey(nextLink);
+				if (seen.has(crawlKey)) continue;
+				seen.add(crawlKey);
 
 				let weight;
 				try {
@@ -198,7 +201,9 @@ export class WebsiteEmailCrawler {
 
 			if (
 				(url.protocol !== "http:" && url.protocol !== "https:") ||
-				url.origin !== base.origin
+				url.protocol !== base.protocol ||
+				url.port !== base.port ||
+				this.normalizeHost(url.hostname) !== this.normalizeHost(base.hostname)
 			)
 				continue;
 
@@ -207,6 +212,41 @@ export class WebsiteEmailCrawler {
 		}
 
 		return [...traversableLinks];
+	}
+
+	private getCrawlKey(url: string): string {
+		try {
+			const parsedUrl = new URL(url);
+			parsedUrl.hostname = this.normalizeHost(parsedUrl.hostname);
+			parsedUrl.hash = "";
+
+			const pathSegments = parsedUrl.pathname.split("/");
+			const normalizedPathSegments = pathSegments.filter(
+				(segment) => !segment || !LOCALE_PATH_SEGMENT.test(segment),
+			);
+
+			const joinedPath = normalizedPathSegments.join("/");
+			const collapsedPath = joinedPath.replace(/\/{2,}/g, "/");
+			const isRootPath = collapsedPath === "/";
+
+			parsedUrl.pathname = isRootPath
+				? collapsedPath
+				: collapsedPath.replace(/\/+$/, "");
+
+			for (const parameter of [...parsedUrl.searchParams.keys()]) {
+				if (LOCALE_QUERY_PARAMETERS.has(parameter.toLowerCase()))
+					parsedUrl.searchParams.delete(parameter);
+			}
+			parsedUrl.searchParams.sort();
+
+			return parsedUrl.toString();
+		} catch {
+			return url;
+		}
+	}
+
+	private normalizeHost(hostname: string): string {
+		return hostname.toLowerCase().replace(/^www\./, "");
 	}
 
 	private delegateStrategy(

@@ -44,50 +44,57 @@ export class DomainConfidenceScorer {
 			companyUrl,
 		});
 		childLogger.debug("Validating domain");
-		let confidence = 0;
-		confidence = this.validateDomainSource(
-			confidence,
+		let domainConfidence = 0;
+		domainConfidence = this.validateDomainSource(
+			domainConfidence,
 			source,
 			companyUrl,
 			childLogger,
 		);
-		confidence = this.validateSubstringMatch(
-			confidence,
+		domainConfidence = this.validateSubstringMatch(
+			domainConfidence,
 			domain,
 			companyUrl,
 			childLogger,
 		);
-		const verificationResult = this.getVerificationResult(confidence);
+		const verificationResult = this.getVerificationResult(domainConfidence);
 
 		childLogger.info(
 			{
-				confidence,
+				domainConfidence,
 				verificationResult,
 				durationMs: Date.now() - startTime,
 			},
 			"Domain validation completed",
 		);
 		return {
-			confidence: confidence,
+			domainConfidence,
 			verificationResult,
 			domain: domain,
 		};
 	}
 
-	private getVerificationResult(confidence: number): VerificationResult {
-		if (confidence >= this.domainConfidenceScorerConfig.overallPassThreshold)
+	private getVerificationResult(domainConfidence: number): VerificationResult {
+		if (
+			domainConfidence >= this.domainConfidenceScorerConfig.overallPassThreshold
+		)
 			return VerificationResult.Pass;
-		else if (confidence <= this.domainConfidenceScorerConfig.overallFailMaximum)
+		else if (
+			domainConfidence <= this.domainConfidenceScorerConfig.overallFailMaximum
+		)
 			return VerificationResult.Fail;
 		else return VerificationResult.Uncertain;
 	}
 
-	private updateConfidence(confidence: number, amount: number): number {
-		return Math.min(Math.max(0, confidence + amount), 100);
+	private updateDomainConfidence(
+		domainConfidence: number,
+		amount: number,
+	): number {
+		return Math.min(Math.max(0, domainConfidence + amount), 100);
 	}
 
 	private validateDomainSource(
-		confidence: number,
+		domainConfidence: number,
 		source: string,
 		companyUrl: string,
 		childLogger: Logger,
@@ -106,7 +113,7 @@ export class DomainConfidenceScorer {
 		if (normalizedCompanyUrl === normalizedSourceUrl)
 			addedConfidence += this.getUrlConfidenceScore(source, childLogger);
 
-		return this.updateConfidence(confidence, addedConfidence);
+		return this.updateDomainConfidence(domainConfidence, addedConfidence);
 	}
 
 	private getUrlConfidenceScore(url: string, childLogger: Logger): number {
@@ -126,7 +133,7 @@ export class DomainConfidenceScorer {
 	}
 
 	private validateSubstringMatch(
-		confidence: number,
+		domainConfidence: number,
 		domain: string,
 		companyUrl: string,
 		childLogger: Logger,
@@ -166,23 +173,23 @@ export class DomainConfidenceScorer {
 				: unverifiedSLD;
 		if (shorterStr.length < MIN_ALLOWABLE_DOMAIN_LENGTH) {
 			return shorterStr === longerStr
-				? this.updateConfidence(confidence, PERFECT_OVERLAP)
-				: confidence;
+				? this.updateDomainConfidence(domainConfidence, PERFECT_OVERLAP)
+				: domainConfidence;
 		}
 
 		const overlapPercentage = this.findOverlapPercentage(shorterStr, longerStr);
 
 		if (overlapPercentage === PERFECT_OVERLAP)
-			return this.updateConfidence(confidence, 100);
+			return this.updateDomainConfidence(domainConfidence, 100);
 		else if (
 			overlapPercentage >=
 			this.domainConfidenceScorerConfig.substringMatchPassThreshold
 		)
-			return this.updateConfidence(
-				confidence,
+			return this.updateDomainConfidence(
+				domainConfidence,
 				SUBSTRING_MATCH_CONFIDENCE_INCREASE,
 			);
-		else return confidence;
+		else return domainConfidence;
 	}
 
 	private findOverlapPercentage(shorterStr: string, longerStr: string): number {

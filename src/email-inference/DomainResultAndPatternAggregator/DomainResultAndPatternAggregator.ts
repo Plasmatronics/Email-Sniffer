@@ -3,7 +3,7 @@ import { extractDomain } from "../../utils";
 import { EmailEvidence } from "../../evidence/EmailEvidenceCollector";
 import {
 	AggregatedCatchAllStatus,
-	DomainResults,
+	DomainResult,
 } from "../../application/EmailGenerator";
 import { MXRecordRetriever } from "../../verification/MXRecordRetriever";
 import { logger } from "../../infrastructure";
@@ -11,7 +11,7 @@ import type { Logger } from "pino";
 
 export interface DomainAndPatternAggregation {
 	patternFreq: Map<KnownEmailPattern, number>;
-	domainResults: DomainResults[];
+	domainResults: DomainResult[];
 }
 
 export interface EmailEvidenceWithCount extends EmailEvidence {
@@ -92,7 +92,7 @@ export class DomainResultAndPatternAggregator {
 
 	async aggregateEvidenceAndResults(
 		evidence: EmailEvidence[],
-		results: DomainResults[],
+		results: DomainResult[],
 	): Promise<DomainAndPatternAggregation> {
 		const startTime = Date.now();
 		const childLogger = logger.child({
@@ -112,9 +112,9 @@ export class DomainResultAndPatternAggregator {
 				domainResultsMap[domain] = {
 					...prev,
 					count: prev.count + emailEvidenceWithCount.count,
-					confidence: Math.max(
+					domainConfidence: Math.max(
 						emailEvidenceWithCount.domainConfidence,
-						prev.confidence,
+						prev.domainConfidence,
 					),
 				};
 
@@ -148,17 +148,17 @@ export class DomainResultAndPatternAggregator {
 	private async enrichDomainsWithMx(
 		domainMap: Record<string, EmailEvidenceWithCount>,
 		childLogger: Logger,
-	): Promise<DomainResults[]> {
+	): Promise<DomainResult[]> {
 		const startTime = Date.now();
 		const domainResults = await Promise.allSettled(
 			Object.entries(domainMap).map(
-				async ([domain, emailEvidenceWithCount]): Promise<DomainResults> => {
+				async ([domain, emailEvidenceWithCount]): Promise<DomainResult> => {
 					const mxRecords = await this.mxRecordRetriever.findMXRecords(domain);
 
 					return {
 						domain,
 						count: emailEvidenceWithCount.count,
-						confidence: emailEvidenceWithCount.domainConfidence,
+						domainConfidence: emailEvidenceWithCount.domainConfidence,
 						mxRecords,
 						catchAll: "unknown",
 					};
@@ -183,9 +183,9 @@ export class DomainResultAndPatternAggregator {
 	}
 
 	private buildDomainResultsMap(
-		domainResults: DomainResults[],
-	): Record<string, DomainResults> {
-		const domainResultsMap: Record<string, DomainResults> = {};
+		domainResults: DomainResult[],
+	): Record<string, DomainResult> {
+		const domainResultsMap: Record<string, DomainResult> = {};
 
 		for (const domainResult of domainResults) {
 			const existingDomainResult = domainResultsMap[domainResult.domain];
@@ -197,9 +197,9 @@ export class DomainResultAndPatternAggregator {
 			domainResultsMap[domainResult.domain] = {
 				...existingDomainResult,
 				count: existingDomainResult.count + domainResult.count,
-				confidence: Math.max(
-					existingDomainResult.confidence,
-					domainResult.confidence,
+				domainConfidence: Math.max(
+					existingDomainResult.domainConfidence,
+					domainResult.domainConfidence,
 				),
 				mxRecords: existingDomainResult.mxRecords.length
 					? existingDomainResult.mxRecords

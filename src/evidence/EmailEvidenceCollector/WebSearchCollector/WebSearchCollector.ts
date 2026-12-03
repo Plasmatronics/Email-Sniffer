@@ -101,7 +101,7 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 						email,
 						pattern,
 						source: res.link,
-						domainConfidence: validationResults.confidence,
+						domainConfidence: validationResults.domainConfidence,
 						patternEligible,
 					});
 				}

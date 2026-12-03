@@ -65,7 +65,7 @@ function passingInference(email = "alice@example.com"): PatternInference[] {
 
 function passValidation(domain: string) {
 	return {
-		confidence: 100,
+		domainConfidence: 100,
 		domain,
 		verificationResult: VerificationResult.Pass,
 	};
@@ -73,7 +73,7 @@ function passValidation(domain: string) {
 
 function failValidation(domain: string) {
 	return {
-		confidence: 0,
+		domainConfidence: 0,
 		domain,
 		verificationResult: VerificationResult.Fail,
 	};

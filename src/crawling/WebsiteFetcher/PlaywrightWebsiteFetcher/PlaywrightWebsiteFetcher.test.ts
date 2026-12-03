@@ -33,6 +33,7 @@ async function createFetcher(
 		content: vi
 			.fn()
 			.mockResolvedValue(overrides.content ?? "<body>content</body>"),
+		evaluate: vi.fn().mockResolvedValue(undefined),
 		close: vi.fn().mockResolvedValue(undefined),
 	} as unknown as Page;
 	const context = {
@@ -81,7 +82,7 @@ describe("PlaywrightWebsiteFetcher", () => {
 		expect(browser.newPage).toHaveBeenCalledOnce();
 		expect(launch).toHaveBeenCalled();
 		expect(page.goto).toHaveBeenCalledWith("https://example.com", {
-			waitUntil: "domcontentloaded",
+			waitUntil: "load",
 			timeout: 5_000,
 		});
 	});

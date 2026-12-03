@@ -19,6 +19,10 @@ describe("BrowserFetchStrategy", () => {
 				status: () => 200,
 				headerValue: vi.fn().mockResolvedValue("text/html; charset=utf-8"),
 			}),
+			waitForLoadState: vi.fn().mockResolvedValue(undefined),
+			locator: vi.fn().mockReturnValue({ count: vi.fn().mockResolvedValue(1) }),
+			waitForTimeout: vi.fn().mockResolvedValue(undefined),
+			evaluate: vi.fn().mockResolvedValue(undefined),
 			content: vi.fn().mockResolvedValue("<body>rendered</body>"),
 			close: vi.fn().mockResolvedValue(undefined),
 		} as unknown as Page;

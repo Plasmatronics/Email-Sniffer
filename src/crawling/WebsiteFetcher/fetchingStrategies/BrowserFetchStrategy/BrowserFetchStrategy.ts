@@ -1,4 +1,4 @@
-import { Browser } from "playwright";
+import { Browser, Page } from "playwright";
 import {
 	FetchResult,
 	FetchStrategy,
@@ -17,13 +17,15 @@ export class BrowserFetchStrategy implements FetchStrategy {
 
 		try {
 			const response = await page.goto(url, {
-				waitUntil: "domcontentloaded",
+				waitUntil: "load",
 				timeout: config.timeout,
 			});
 
 			if (!response || !response.ok()) {
 				throw new Error(`HTTP ${response?.status()} for ${url}`);
 			}
+
+			await this.waitForLinkIdle(page, 750, 3000);
 
 			const contentType = await response.headerValue("content-type");
 			const buffer = Buffer.from(await page.content(), "utf-8");
@@ -39,5 +41,64 @@ export class BrowserFetchStrategy implements FetchStrategy {
 		} finally {
 			await page.close();
 		}
+	}
+
+	private async waitForLinkIdle(
+		page: Page,
+		idleMs: number,
+		maxWaitMs: number,
+	): Promise<void> {
+		await page.evaluate(
+			({ idleMs, maxWaitMs }) => {
+				return new Promise<void>((resolve) => {
+					let idleTimer: ReturnType<typeof globalThis.setTimeout>;
+
+					const resetIdleTimer = () => {
+						globalThis.clearTimeout(idleTimer);
+						idleTimer = globalThis.setTimeout(finish, idleMs);
+					};
+
+					const containsLink = (node: unknown): boolean => {
+						return (
+							node instanceof globalThis.Element &&
+							(node.matches("a[href]") ||
+								node.querySelector("a[href]") !== null)
+						);
+					};
+
+					const observer = new globalThis.MutationObserver((mutations) => {
+						const linksChanged = mutations.some((mutation) => {
+							if (mutation.type === "attributes")
+								return mutation.target instanceof globalThis.HTMLAnchorElement;
+
+							return (
+								Array.from(mutation.addedNodes).some(containsLink) ||
+								Array.from(mutation.removedNodes).some(containsLink)
+							);
+						});
+
+						if (linksChanged) resetIdleTimer();
+					});
+
+					observer.observe(globalThis.document.documentElement, {
+						childList: true,
+						subtree: true,
+						attributes: true,
+						attributeFilter: ["href"],
+					});
+
+					const finish = () => {
+						observer.disconnect();
+						globalThis.clearTimeout(idleTimer);
+						globalThis.clearTimeout(maxTimer);
+						resolve();
+					};
+
+					const maxTimer = globalThis.setTimeout(finish, maxWaitMs);
+					resetIdleTimer();
+				});
+			},
+			{ idleMs, maxWaitMs },
+		);
 	}
 }

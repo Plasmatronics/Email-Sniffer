@@ -6,13 +6,13 @@ import {
 } from "node:fs";
 
 export interface BenchmarkCheckpoint {
-	queryAddon: string;
+	benchmarkParam: string;
 	companyUrl: string;
 	matched: boolean;
 }
 
 export function saveCheckpoint(
-	queryAddon: string,
+	benchmarkParam: string,
 	companyUrl: string,
 	matched: boolean,
 	checkpointPath: string,
@@ -20,7 +20,7 @@ export function saveCheckpoint(
 	try {
 		appendFileSync(
 			checkpointPath,
-			`${JSON.stringify({ queryAddon, companyUrl, matched })}\n`,
+			`${JSON.stringify({ benchmarkParam, companyUrl, matched })}\n`,
 		);
 	} catch (err: unknown) {
 		throw new Error(
@@ -53,7 +53,7 @@ export function hydrateCheckpointMap(
 
 	for (const line of lines) {
 		const checkpoint: BenchmarkCheckpoint = JSON.parse(line);
-		const key = `${checkpoint.queryAddon}-${checkpoint.companyUrl}`;
+		const key = `${checkpoint.benchmarkParam}-${checkpoint.companyUrl}`;
 		map[key] = checkpoint.matched;
 	}
 }

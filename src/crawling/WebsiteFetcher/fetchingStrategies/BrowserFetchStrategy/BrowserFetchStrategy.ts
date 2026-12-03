@@ -17,7 +17,7 @@ export class BrowserFetchStrategy implements FetchStrategy {
 
 		try {
 			const response = await page.goto(url, {
-				waitUntil: "load",
+				waitUntil: "domcontentloaded",
 				timeout: config.timeout,
 			});
 

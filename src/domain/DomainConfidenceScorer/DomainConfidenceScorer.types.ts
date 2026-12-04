@@ -1,5 +1,5 @@
 export interface VerifiedDomainData {
-	confidence: number;
+	domainConfidence: number;
 	domain: string;
 	verificationResult: VerificationResult;
 }

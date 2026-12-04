@@ -16,7 +16,7 @@ import {
 } from "../../../crawling/WebsiteFetcher";
 import type { WebSearchClient } from "../../../integrations";
 import type { WebSearchResult } from "../../../types";
-import { PdfSearchCollector } from "./PdfSearchCollector";
+import { WebSearchCollector } from "./WebSearchCollector";
 import { logger } from "../../../infrastructure";
 import { webSearcherQueryAddons } from "../../../config";
 
@@ -47,7 +47,7 @@ function createCollector() {
 	const validateDomain = vi.spyOn(domainConfidenceScorer, "validateDomain");
 
 	return {
-		collector: new PdfSearchCollector({
+		collector: new WebSearchCollector({
 			webSearcher,
 			websiteCrawler,
 			domainConfidenceScorer,
@@ -65,7 +65,7 @@ function passingInference(email = "alice@example.com"): PatternInference[] {
 
 function passValidation(domain: string) {
 	return {
-		confidence: 100,
+		domainConfidence: 100,
 		domain,
 		verificationResult: VerificationResult.Pass,
 	};
@@ -73,13 +73,13 @@ function passValidation(domain: string) {
 
 function failValidation(domain: string) {
 	return {
-		confidence: 0,
+		domainConfidence: 0,
 		domain,
 		verificationResult: VerificationResult.Fail,
 	};
 }
 
-describe("PdfSearchCollector", () => {
+describe("WebSearchCollector", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
 	});
@@ -191,7 +191,7 @@ describe("PdfSearchCollector", () => {
 
 		expect(warn).toHaveBeenCalledWith(
 			expect.objectContaining({ err: new Error("crawl failed") }),
-			"PDF page crawl failed",
+			"Web search result crawl failed",
 		);
 	});
 

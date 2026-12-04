@@ -42,7 +42,7 @@ describe("DomainConfidenceScorer", () => {
 		});
 
 		expect(validator.validateDomain()).toEqual({
-			confidence: 100,
+			domainConfidence: 100,
 			domain: "wonderlabs.com",
 			verificationResult: VerificationResult.Pass,
 		});
@@ -55,14 +55,14 @@ describe("DomainConfidenceScorer", () => {
 			companyUrl: "https://x.co",
 		});
 
-		expect(validator.validateDomain().confidence).toBe(100);
+		expect(validator.validateDomain().domainConfidence).toBe(100);
 	});
 
 	test("combines a trusted source-page score with a qualifying substring match", () => {
 		const validator = createValidator();
 
 		expect(validator.validateDomain()).toEqual({
-			confidence: 75,
+			domainConfidence: 75,
 			domain: "wonder.com",
 			verificationResult: VerificationResult.Pass,
 		});
@@ -75,7 +75,7 @@ describe("DomainConfidenceScorer", () => {
 			companyUrl: COMPANY_URL,
 		});
 
-		expect(validator.validateDomain().confidence).toBe(
+		expect(validator.validateDomain().domainConfidence).toBe(
 			FOUND_ON_COMPANY_PAGE_MIN_SCORE,
 		);
 	});
@@ -86,13 +86,13 @@ describe("DomainConfidenceScorer", () => {
 			domain: "notAMatch.com",
 		});
 
-		expect(validator.validateDomain().confidence).toBe(0);
+		expect(validator.validateDomain().domainConfidence).toBe(0);
 	});
 
 	test("preserves source confidence when the domains do not overlap enough", () => {
 		const validator = createValidator({ domain: "acme.com" });
 
-		expect(validator.validateDomain().confidence).toBe(50);
+		expect(validator.validateDomain().domainConfidence).toBe(50);
 	});
 
 	test("honors a custom substring-match threshold", () => {
@@ -105,7 +105,7 @@ describe("DomainConfidenceScorer", () => {
 			},
 		});
 
-		expect(validator.validateDomain().confidence).toBe(0);
+		expect(validator.validateDomain().domainConfidence).toBe(0);
 	});
 
 	test("honors a custom overall pass threshold", () => {
@@ -143,7 +143,7 @@ describe("DomainConfidenceScorer", () => {
 			companyUrl: "https://wonderlabs.co.uk",
 		});
 
-		expect(validator.validateDomain().confidence).toBe(100);
+		expect(validator.validateDomain().domainConfidence).toBe(100);
 	});
 
 	test("returns a failed validation result for an invalid candidate domain", () => {
@@ -151,7 +151,7 @@ describe("DomainConfidenceScorer", () => {
 		const validator = createValidator({ domain: "not-a-domain" });
 
 		expect(validator.validateDomain()).toEqual({
-			confidence: 0,
+			domainConfidence: 0,
 			domain: "not-a-domain",
 			verificationResult: VerificationResult.Fail,
 		});
@@ -163,7 +163,7 @@ describe("DomainConfidenceScorer", () => {
 			domain: "unrelateddomain.com",
 		});
 
-		expect(validator.validateDomain().confidence).toBe(50);
+		expect(validator.validateDomain().domainConfidence).toBe(50);
 	});
 
 	test("uses the minimum source score for an unknown company-page path", () => {
@@ -172,7 +172,7 @@ describe("DomainConfidenceScorer", () => {
 			domain: "unrelateddomain.com",
 		});
 
-		expect(validator.validateDomain().confidence).toBe(
+		expect(validator.validateDomain().domainConfidence).toBe(
 			FOUND_ON_COMPANY_PAGE_MIN_SCORE,
 		);
 	});
@@ -185,7 +185,7 @@ describe("DomainConfidenceScorer", () => {
 		});
 
 		expect(validator.validateDomain()).toEqual({
-			confidence: 0,
+			domainConfidence: 0,
 			domain: "unrelateddomain.com",
 			verificationResult: VerificationResult.Fail,
 		});
@@ -196,7 +196,7 @@ describe("DomainConfidenceScorer", () => {
 		const validator = createValidator({ companyUrl: "not-a-valid-url" });
 
 		expect(validator.validateDomain()).toEqual({
-			confidence: 0,
+			domainConfidence: 0,
 			domain: "wonder.com",
 			verificationResult: VerificationResult.Fail,
 		});
@@ -225,6 +225,6 @@ describe("DomainConfidenceScorer", () => {
 			domain: "unrelateddomain.com",
 		});
 
-		expect(validator.validateDomain().confidence).toBe(expected);
+		expect(validator.validateDomain().domainConfidence).toBe(expected);
 	});
 });

@@ -29,7 +29,7 @@ describe("DomainResultAndPatternAggregator", () => {
 					{
 						domain: "example.com",
 						count: 2,
-						confidence: 50,
+						domainConfidence: 50,
 						mxRecords: [],
 						catchAll: "unknown",
 					},
@@ -41,7 +41,7 @@ describe("DomainResultAndPatternAggregator", () => {
 					{
 						domain: "example.com",
 						count: 1,
-						confidence: 100,
+						domainConfidence: 100,
 						mxRecords: ["mx.example.com"],
 						catchAll: "not-catch-all",
 					},
@@ -55,7 +55,7 @@ describe("DomainResultAndPatternAggregator", () => {
 				{
 					domain: "example.com",
 					count: 3,
-					confidence: 100,
+					domainConfidence: 100,
 					mxRecords: ["mx.example.com"],
 					catchAll: "not-catch-all",
 				},
@@ -70,7 +70,7 @@ describe("DomainResultAndPatternAggregator", () => {
 		const domainResult = (catchAll: "catch-all" | "not-catch-all") => ({
 			domain: "example.com",
 			count: 1,
-			confidence: 50,
+			domainConfidence: 50,
 			mxRecords: [],
 			catchAll,
 		});
@@ -121,14 +121,14 @@ describe("DomainResultAndPatternAggregator", () => {
 			{
 				domain: "example.com",
 				count: 2,
-				confidence: 100,
+				domainConfidence: 100,
 				mxRecords: ["mx.example.com"],
 				catchAll: "unknown",
 			},
 			{
 				domain: "other.example",
 				count: 1,
-				confidence: 75,
+				domainConfidence: 75,
 				mxRecords: ["mx.other.example"],
 				catchAll: "unknown",
 			},
@@ -154,7 +154,7 @@ describe("DomainResultAndPatternAggregator", () => {
 				{
 					domain: "example.com",
 					count: 2,
-					confidence: 50,
+					domainConfidence: 50,
 					mxRecords: ["mx.example.com"],
 					catchAll: "unknown",
 				},
@@ -167,14 +167,14 @@ describe("DomainResultAndPatternAggregator", () => {
 			{
 				domain: "other.example",
 				count: 1,
-				confidence: 75,
+				domainConfidence: 75,
 				mxRecords: ["mx.other.example"],
 				catchAll: "unknown",
 			},
 			{
 				domain: "example.com",
 				count: 3,
-				confidence: 100,
+				domainConfidence: 100,
 				mxRecords: ["mx.example.com"],
 				catchAll: "unknown",
 			},

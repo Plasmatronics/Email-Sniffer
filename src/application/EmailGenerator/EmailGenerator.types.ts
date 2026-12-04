@@ -1,9 +1,9 @@
-import { EmailPattern, KnownEmailPattern } from "../../shared";
+import { KnownEmailPattern } from "../../shared";
 import { DomainConfidenceScorer } from "../../domain/DomainConfidenceScorer";
 import { DomainResultAndPatternAggregator } from "../../email-inference/DomainResultAndPatternAggregator";
 import {
 	CompanyWebsiteCollector,
-	PdfSearchCollector,
+	WebSearchCollector,
 } from "../../evidence/EmailEvidenceCollector";
 import { InferredEmailConfidenceScorer } from "../../email-inference/InferredEmailConfidenceScorer";
 import { MXRecordRetriever } from "../../verification/MXRecordRetriever";
@@ -19,7 +19,7 @@ export interface SearchInformation {
 }
 
 export interface EmailGeneratorDependencies {
-	pdfEmailEvidenceCollector: PdfSearchCollector;
+	webSearchEmailEvidenceCollector: WebSearchCollector;
 	companyWebsiteEmailEvidenceCollector: CompanyWebsiteCollector;
 	smtpVerifier: SMTPVerifier;
 	domainResultAndPatternAggregator: DomainResultAndPatternAggregator;
@@ -30,17 +30,16 @@ export interface EmailGeneratorDependencies {
 
 export interface EmailGeneratorConfig {
 	catchAllEmailLocalPart: string;
-	numPatternsToVerify: number;
 	numDomainsToVerify: number;
 }
 
 export type CatchAllStatus = "catch-all" | "not-catch-all" | "unknown";
 export type AggregatedCatchAllStatus = CatchAllStatus | "conflicting";
 
-export interface DomainResults {
+export interface DomainResult {
 	domain: string;
 	mxRecords: string[];
-	confidence: number;
+	domainConfidence: number;
 	catchAll: AggregatedCatchAllStatus;
 	count: number;
 }

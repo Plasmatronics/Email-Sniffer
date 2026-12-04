@@ -13,28 +13,28 @@ import { DEFAULT_WEBSITE_FETCHER_CONFIG } from "../../../crawling";
 import { logger } from "../../../infrastructure";
 import { getDomainWithoutSuffix } from "tldts";
 
-export interface PdfCollectionInput {
+export interface WebSearchCollectionInput {
 	companyUrl: string;
 	topChoiceDomain?: string;
 }
 
-export interface PdfCollectionDependencies {
+export interface WebSearchCollectionDependencies {
 	websiteCrawler: WebsiteEmailCrawler;
 	domainConfidenceScorer: DomainConfidenceScorer;
 	webSearcher: WebSearcher;
 }
 
-export class PdfSearchCollector extends EmailEvidenceCollector<
-	PdfCollectionInput,
-	PdfCollectionDependencies
+export class WebSearchCollector extends EmailEvidenceCollector<
+	WebSearchCollectionInput,
+	WebSearchCollectionDependencies
 > {
-	private readonly serviceName = "PdfSearchCollector";
+	private readonly serviceName = "WebSearchCollector";
 
-	constructor(dependencies: PdfCollectionDependencies) {
+	constructor(dependencies: WebSearchCollectionDependencies) {
 		super(dependencies);
 	}
 
-	async collect(input: PdfCollectionInput): Promise<EmailEvidence[]> {
+	async collect(input: WebSearchCollectionInput): Promise<EmailEvidence[]> {
 		const startTime = Date.now();
 		const { topChoiceDomain, companyUrl } = input;
 		const childLogger = logger.child({
@@ -42,7 +42,7 @@ export class PdfSearchCollector extends EmailEvidenceCollector<
 			companyUrl,
 			topChoiceDomain,
 		});
-		childLogger.debug("Collecting PDF evidence");
+		childLogger.debug("Collecting web search evidence");
 
 		const normalizedCompanyUrl = extractDomain(companyUrl);
 		const normalizedTopChoiceDomain = getDomainWithoutSuffix(
@@ -70,7 +70,7 @@ export class PdfSearchCollector extends EmailEvidenceCollector<
 				: normalizedCompanyUrl,
 		);
 
-		const pdfScrapingRes = await Promise.allSettled(
+		const scrapingRes = await Promise.allSettled(
 			searchResults.map(async (res) => {
 				const urlToInferenceMap = await this.dependencies.websiteCrawler.crawl(
 					res.link,
@@ -101,7 +101,7 @@ export class PdfSearchCollector extends EmailEvidenceCollector<
 						email,
 						pattern,
 						source: res.link,
-						domainConfidence: validationResults.confidence,
+						domainConfidence: validationResults.domainConfidence,
 						patternEligible,
 					});
 				}
@@ -110,18 +110,18 @@ export class PdfSearchCollector extends EmailEvidenceCollector<
 			}),
 		);
 
-		const errors = pdfScrapingRes
+		const errors = scrapingRes
 			.filter((res) => res.status === "rejected")
 			.map((res) => res.reason);
 		if (errors.length) {
 			for (const err of errors)
 				childLogger.warn(
 					{ err, durationMs: Date.now() - startTime },
-					"PDF page crawl failed",
+					"Web search result crawl failed",
 				);
 		}
 
-		const evidence = pdfScrapingRes.flatMap((res) =>
+		const evidence = scrapingRes.flatMap((res) =>
 			res.status === "fulfilled" ? res.value : [],
 		);
 		childLogger.debug(

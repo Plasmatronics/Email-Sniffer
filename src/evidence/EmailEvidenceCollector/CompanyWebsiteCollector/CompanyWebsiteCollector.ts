@@ -89,7 +89,7 @@ export class CompanyWebsiteCollector extends EmailEvidenceCollector<
 					email,
 					pattern,
 					source: sourceUrl,
-					domainConfidence: validationResults.confidence,
+					domainConfidence: validationResults.domainConfidence,
 					patternEligible,
 				});
 			}

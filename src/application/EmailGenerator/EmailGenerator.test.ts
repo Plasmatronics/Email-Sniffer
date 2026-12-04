@@ -5,7 +5,7 @@ import { DocumentClamper } from "../../processing/DocumentClamper";
 import { EmailExtractor } from "../../processing/EmailExtractor";
 import {
 	CompanyWebsiteCollector,
-	PdfSearchCollector,
+	WebSearchCollector,
 } from "../../evidence/EmailEvidenceCollector";
 import { EmailPattern } from "../../shared";
 import { EmailPatternInferrer } from "../../email-inference/EmailPatternInferrer";
@@ -56,7 +56,7 @@ function createGenerator() {
 		},
 		{ numPagesToCrawl: 20 },
 	);
-	const pdfEmailEvidenceCollector = new PdfSearchCollector({
+	const webSearchEmailEvidenceCollector = new WebSearchCollector({
 		websiteCrawler: websiteEmailCrawler,
 		domainConfidenceScorer,
 		webSearcher,
@@ -70,18 +70,22 @@ function createGenerator() {
 	vi.spyOn(inferredEmailConfidenceScorer, "scoreCandidates").mockImplementation(
 		(candidates) =>
 			candidates
-				.filter(
-					(candidate) => candidate.smtpVerificationResult.status === "accepted",
-				)
 				.map((candidate) => ({
-					success: true,
-					confidence: candidate.domainConfidence,
-					catchAll:
-						candidate.catchAll === "conflicting"
-							? "unknown"
-							: candidate.catchAll,
-					pattern: candidate.pattern,
-					inferredEmail: candidate.email,
+					...(candidate.smtpVerificationResult.status === "accepted"
+						? {
+								success: true as const,
+								confidence: candidate.domainConfidence,
+								catchAll:
+									candidate.catchAll === "conflicting"
+										? ("unknown" as const)
+										: candidate.catchAll,
+								pattern: candidate.pattern,
+								inferredEmail: candidate.email,
+							}
+						: {
+								success: false as const,
+								reason: "SMTP verification did not accept the candidate",
+							}),
 				})),
 	);
 
@@ -117,23 +121,221 @@ function createGenerator() {
 				domainConfidenceScorer,
 				smtpVerifier,
 				companyWebsiteEmailEvidenceCollector,
-				pdfEmailEvidenceCollector,
+				webSearchEmailEvidenceCollector,
 				domainResultAndPatternAggregator,
 				inferredEmailConfidenceScorer,
 			},
 			{
 				catchAllEmailLocalPart: "emailSnifferCatchAllTestingLocal",
-				numPatternsToVerify: 5,
 				numDomainsToVerify: 5,
 			},
 		),
 		mxRecordRetriever,
 		websiteEmailCrawler,
+		inferredEmailConfidenceScorer,
+		webSearchEmailEvidenceCollector,
 		verify,
 	};
 }
 
 describe("EmailGenerator", () => {
+	test("rejects a malformed company URL", async () => {
+		const { generator } = createGenerator();
+
+		await expect(
+			generator.inferEmail({
+				firstName: "alice",
+				lastName: "smith",
+				companyUrl: "not a URL",
+			}),
+		).resolves.toMatchObject({
+			success: false,
+			reason: "companyUrl is not syntactically correct.",
+		});
+	});
+
+	test("uses web search when the company website has no domain evidence", async () => {
+		const {
+			generator,
+			mxRecordRetriever,
+			websiteEmailCrawler,
+			webSearchEmailEvidenceCollector,
+		} = createGenerator();
+		vi.spyOn(mxRecordRetriever, "findMXRecords").mockResolvedValue([
+			"mx.example.com",
+		]);
+		vi.spyOn(websiteEmailCrawler, "crawl").mockResolvedValue({});
+		const collect = vi
+			.spyOn(webSearchEmailEvidenceCollector, "collect")
+			.mockResolvedValue([
+				{
+					email: "alice.smith@example.com",
+					pattern: EmailPattern.FirstNameDotLastName,
+					patternEligible: true,
+					source: `${COMPANY_URL}/search-result`,
+					domainConfidence: 100,
+				},
+			]);
+
+		await expect(
+			generator.inferEmail({
+				firstName: "alice",
+				lastName: "smith",
+				companyUrl: COMPANY_URL,
+			}),
+		).resolves.toMatchObject({
+			success: true,
+			inferredEmail: "alice.smith@example.com",
+		});
+		expect(collect).toHaveBeenCalledTimes(1);
+	});
+
+	test("continues to the next pattern when SMTP verification throws", async () => {
+		const { generator, mxRecordRetriever, websiteEmailCrawler, verify } =
+			createGenerator();
+		vi.spyOn(mxRecordRetriever, "findMXRecords").mockResolvedValue([
+			"mx.example.com",
+		]);
+		vi.spyOn(websiteEmailCrawler, "crawl").mockResolvedValue({
+			[`${COMPANY_URL}/contact`]: [
+				{
+					email: "alice.smith@example.com",
+					pattern: EmailPattern.FirstNameDotLastName,
+					patternEligible: true,
+				},
+			],
+		});
+		verify.mockImplementation(async (email) => {
+			if (email === "alice.smith@example.com")
+				throw new Error("temporary SMTP failure");
+			if (email === "smith.alice@example.com")
+				return {
+					status: "accepted",
+					code: 250,
+					message: "mailbox accepted",
+				};
+			return {
+				status: "rejected",
+				code: 550,
+				message: "mailbox unavailable",
+			};
+		});
+
+		await expect(
+			generator.inferEmail({
+				firstName: "alice",
+				lastName: "smith",
+				companyUrl: COMPANY_URL,
+			}),
+		).resolves.toMatchObject({
+			success: true,
+			pattern: EmailPattern.LastNameDotFirstName,
+			inferredEmail: "smith.alice@example.com",
+		});
+	});
+
+	test("returns failure when no candidate meets the score threshold", async () => {
+		const {
+			generator,
+			mxRecordRetriever,
+			websiteEmailCrawler,
+			webSearchEmailEvidenceCollector,
+			inferredEmailConfidenceScorer,
+			verify,
+		} = createGenerator();
+		vi.spyOn(mxRecordRetriever, "findMXRecords").mockResolvedValue([
+			"mx.example.com",
+		]);
+		vi.spyOn(websiteEmailCrawler, "crawl").mockResolvedValue({});
+		vi.spyOn(webSearchEmailEvidenceCollector, "collect").mockResolvedValue([
+			{
+				email: "alice.smith@example.com",
+				pattern: EmailPattern.FirstNameDotLastName,
+				patternEligible: true,
+				source: `${COMPANY_URL}/search-result`,
+				domainConfidence: 100,
+			},
+		]);
+		verify.mockResolvedValue({
+			status: "accepted",
+			code: 250,
+			message: "mailbox accepted",
+		});
+		vi.mocked(
+			inferredEmailConfidenceScorer.scoreCandidates,
+		).mockImplementation(() => [
+			{
+				success: false,
+				reason: "score below threshold",
+			},
+		]);
+
+		await expect(
+			generator.inferEmail({
+				firstName: "alice",
+				lastName: "smith",
+				companyUrl: COMPANY_URL,
+			}),
+		).resolves.toMatchObject({
+			success: false,
+			reason: "No suitable candidates found",
+		});
+	});
+
+	test("rescores an accepted candidate after collecting additional evidence", async () => {
+		const {
+			generator,
+			mxRecordRetriever,
+			websiteEmailCrawler,
+			inferredEmailConfidenceScorer,
+			webSearchEmailEvidenceCollector,
+		} = createGenerator();
+		vi.spyOn(mxRecordRetriever, "findMXRecords").mockResolvedValue([
+			"mx.example.com",
+		]);
+		vi.spyOn(websiteEmailCrawler, "crawl").mockResolvedValue({
+			[`${COMPANY_URL}/contact`]: [
+				{
+					email: "alice.smith@example.com",
+					pattern: EmailPattern.FirstNameDotLastName,
+					patternEligible: true,
+				},
+			],
+		});
+		vi.spyOn(webSearchEmailEvidenceCollector, "collect").mockResolvedValue([
+			{
+				email: "alice.smith@example.com",
+				pattern: EmailPattern.FirstNameDotLastName,
+				patternEligible: true,
+				source: `${COMPANY_URL}/search-result`,
+				domainConfidence: 100,
+			},
+		]);
+		vi.mocked(
+			inferredEmailConfidenceScorer.scoreCandidates,
+		).mockImplementationOnce(() => [
+			{
+				success: false,
+				reason: "insufficient confidence",
+			},
+		]);
+
+		await expect(
+			generator.inferEmail({
+				firstName: "alice",
+				lastName: "smith",
+				companyUrl: COMPANY_URL,
+			}),
+		).resolves.toMatchObject({
+			success: true,
+			pattern: EmailPattern.FirstNameDotLastName,
+			inferredEmail: "alice.smith@example.com",
+		});
+		expect(inferredEmailConfidenceScorer.scoreCandidates).toHaveBeenCalledTimes(
+			2,
+		);
+	});
+
 	test("returns the accepted candidate generated from a crawled pattern", async () => {
 		const { generator, mxRecordRetriever, websiteEmailCrawler } =
 			createGenerator();

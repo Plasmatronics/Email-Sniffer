@@ -10,7 +10,7 @@ import {
 	InferredEmailConfidenceScorer,
 	MXRecordRetriever,
 	PDFParserStrategy,
-	PdfSearchCollector,
+	WebSearchCollector,
 	PlaywrightWebsiteFetcher,
 	SerperClient,
 	SMTPVerifier,
@@ -55,7 +55,7 @@ export function createEmailGenerator(
 				configurables.companyWebsiteCollectionConfig ??
 					companyWebsiteCollectionConfig,
 			),
-			pdfEmailEvidenceCollector: new PdfSearchCollector({
+			webSearchEmailEvidenceCollector: new WebSearchCollector({
 				websiteCrawler: websiteEmailCrawler,
 				domainConfidenceScorer,
 				webSearcher,

@@ -25,17 +25,19 @@ npm install
 
 Create a .env file and transfer the mocked variables from the example .env to your real .env files, and swapping the mocked variables for real ones:
 
-| Variable               | Description                                          |
-| ---------------------- | ---------------------------------------------------- |
-| `FROM_MAILBOX`         | Mailbox used as the sender during SMTP verification. |
-| `SERPER_API_KEY`       | API key used for web searches through Serper.        |
-| `SMTP_EHLO_HOSTNAME`   | Hostname sent in the SMTP `EHLO` command.            |
-| `SERVER_PORT`          | Port on which the HTTP server listens.               |
-| `NODE_ENV`             | Environment setting                                  |
-| `LOG_LEVEL`            | Minimum log level needed to be met to produce log    |
-| `RUN_LIVE_BENCHMARK`   | Set to `true` to run live benchmark tests.           |
-| `SMOKE_TEST_EMAIL`     | Email for SMTPVerifier Smoke Testing. `optional`     |
-| `SMOKE_TEST_FETCH_URL` | Url for fetching smoke tests. `optional`             |
+| Variable                | Description                                                 |
+| ----------------------- | ----------------------------------------------------------- |
+| `FROM_MAILBOX`          | Mailbox used as the sender during SMTP verification.        |
+| `SERPER_API_KEY`        | API key used for web searches through Serper.               |
+| `SMTP_EHLO_HOSTNAME`    | Hostname sent in the SMTP `EHLO` command.                   |
+| `SERVER_PORT`           | Port on which the HTTP server listens.                      |
+| `NODE_ENV`              | Environment setting                                         |
+| `LOG_LEVEL`             | Minimum log level needed to be met to produce log           |
+| `RUN_LIVE_BENCHMARK`    | Set to `true` to run live benchmark tests.                  |
+| `SMOKE_TEST_EMAIL`      | Recipient email for SMTP verifier smoke testing. Optional.  |
+| `SMOKE_TEST_URL`        | Company URL used by EmailGenerator smoke testing. Optional. |
+| `SMOKE_TEST_FIRST_NAME` | First name used by EmailGenerator smoke testing. Optional.  |
+| `SMOKE_TEST_LAST_NAME`  | Last name used by EmailGenerator smoke testing. Optional.   |
 
 ## Run the server
 

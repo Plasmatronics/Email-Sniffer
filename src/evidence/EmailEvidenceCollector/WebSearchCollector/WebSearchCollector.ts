@@ -70,7 +70,7 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 				: normalizedCompanyUrl,
 		);
 
-		const pdfScrapingRes = await Promise.allSettled(
+		const scrapingRes = await Promise.allSettled(
 			searchResults.map(async (res) => {
 				const urlToInferenceMap = await this.dependencies.websiteCrawler.crawl(
 					res.link,
@@ -110,7 +110,7 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 			}),
 		);
 
-		const errors = pdfScrapingRes
+		const errors = scrapingRes
 			.filter((res) => res.status === "rejected")
 			.map((res) => res.reason);
 		if (errors.length) {
@@ -121,7 +121,7 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 				);
 		}
 
-		const evidence = pdfScrapingRes.flatMap((res) =>
+		const evidence = scrapingRes.flatMap((res) =>
 			res.status === "fulfilled" ? res.value : [],
 		);
 		childLogger.debug(

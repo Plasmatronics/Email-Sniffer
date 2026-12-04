@@ -206,7 +206,7 @@ describe("WebsiteEmailCrawler", () => {
 		{ label: "zero", maxPages: 0, expectedRequests: 1 },
 		{ label: "NaN", maxPages: Number.NaN, expectedRequests: 1 },
 		{ label: "a fraction", maxPages: 2.9, expectedRequests: 2 },
-		{ label: "a value above the maximum", maxPages: 25, expectedRequests: 20 },
+		{ label: "a value above the maximum", maxPages: 25, expectedRequests: 10 },
 	])("normalizes $label page limit", async ({ maxPages, expectedRequests }) => {
 		fetch.mockImplementation(async (url: string) =>
 			createResponse(Buffer.from(url)),

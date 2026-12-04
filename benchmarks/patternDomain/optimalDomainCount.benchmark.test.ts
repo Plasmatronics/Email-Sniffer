@@ -9,7 +9,7 @@ import {
 	log,
 	saveCheckpoint,
 } from "../setup";
-import { patternDomainConfigArr } from "./patternDomainConfigs";
+import { optimalDomainCountConfigs } from "./optimalDomainCount";
 import { emailGeneratorConfig } from "../../src/config";
 
 const logPath = resolve(__dirname, "benchmark.log");
@@ -36,10 +36,10 @@ describe("searchQuery benchmark", () => {
 		}
 	});
 
-	describe.each(patternDomainConfigArr)(
+	describe.each(optimalDomainCountConfigs)(
 		"query %s",
-		({ numPatternsToVerify, numDomainsToVerify }) => {
-			const mapKey = `${numPatternsToVerify}-${numDomainsToVerify}`;
+		({ numDomainsToVerify }) => {
+			const mapKey = `${numDomainsToVerify}`;
 
 			test.each([...goldenDataSet.entries()])(
 				"runs EmailGenerator for %s",
@@ -47,7 +47,7 @@ describe("searchQuery benchmark", () => {
 					if (!fetcher)
 						throw new Error("Benchmark fetcher was not initialized");
 
-					const checkpointKey = `${numPatternsToVerify}-${numDomainsToVerify}-${companyUrl}`;
+					const checkpointKey = `${numDomainsToVerify}-${companyUrl}`;
 					if (checkpointKey in checkpointMap) {
 						if (checkpointMap[checkpointKey]) {
 							matchedByQuery.set(mapKey, (matchedByQuery.get(mapKey) ?? 0) + 1);
@@ -57,7 +57,7 @@ describe("searchQuery benchmark", () => {
 					}
 
 					log(
-						`Case Start: [Num_Patterns: ${numPatternsToVerify}] [Num_Domains: ${numDomainsToVerify}] [${companyUrl}]`,
+						`Case Start: [Num_Domains: ${numDomainsToVerify}] [${companyUrl}]`,
 						logPath,
 					);
 					const generator = createEmailGenerator(fetcher, {
@@ -65,7 +65,6 @@ describe("searchQuery benchmark", () => {
 							catchAllEmailLocalPart:
 								emailGeneratorConfig.catchAllEmailLocalPart,
 							numDomainsToVerify,
-							numPatternsToVerify,
 						},
 					});
 
@@ -86,7 +85,7 @@ describe("searchQuery benchmark", () => {
 
 					log(
 						[
-							`Case Result: [Num_Patterns: ${numPatternsToVerify}] [Num_Domains: ${numDomainsToVerify}] [${companyUrl}]`,
+							`Case Result: [Num_Domains: ${numDomainsToVerify}] [${companyUrl}]`,
 							`  Result: ${matched ? "MATCH" : "MISS"}`,
 							`  Expected: ${entry.goldenResults.join(", ")}`,
 							`  Received: ${result.success ? result.inferredEmail : "N/A"}`,
@@ -105,7 +104,7 @@ describe("searchQuery benchmark", () => {
 			afterAll(() => {
 				if (fetcher)
 					log(
-						`##### Query Result: [Num_Patterns: ${numPatternsToVerify}] [Num_Domains: ${numDomainsToVerify}]: ${matchedByQuery.get(mapKey) ?? 0}/${goldenDataSet.size} #####`,
+						`##### Query Result: [Num_Domains: ${numDomainsToVerify}]: ${matchedByQuery.get(mapKey) ?? 0}/${goldenDataSet.size} #####`,
 						logPath,
 					);
 			});
@@ -115,25 +114,22 @@ describe("searchQuery benchmark", () => {
 	afterAll(async () => {
 		if (fetcher) {
 			try {
-				const rankedQueries = patternDomainConfigArr
+				const rankedQueries = optimalDomainCountConfigs
 					.map((config) => {
-						const { numDomainsToVerify, numPatternsToVerify } = config;
-						const mapKey = `${numPatternsToVerify}-${numDomainsToVerify}`;
+						const { numDomainsToVerify } = config;
+						const mapKey = `${numDomainsToVerify}`;
 						return {
 							numDomainsToVerify,
-							numPatternsToVerify,
 							matched: matchedByQuery.get(mapKey) ?? 0,
 						};
 					})
 					.sort((a, b) => b.matched - a.matched);
 
-				rankedQueries.forEach(
-					({ numDomainsToVerify, numPatternsToVerify, matched }, index) => {
-						const message = `${index + 1}. benchmark [Num_Patterns: ${numPatternsToVerify}] [Num_Domains: ${numDomainsToVerify}]: ${matched}/${goldenDataSet.size} golden tests matched`;
-						log(message, logPath);
-						console.info(message);
-					},
-				);
+				rankedQueries.forEach(({ numDomainsToVerify, matched }, index) => {
+					const message = `${index + 1}. benchmark [Num_Domains: ${numDomainsToVerify}]: ${matched}/${goldenDataSet.size} golden tests matched`;
+					log(message, logPath);
+					console.info(message);
+				});
 			} finally {
 				await fetcher.close();
 			}

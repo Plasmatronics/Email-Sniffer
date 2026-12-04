@@ -36,10 +36,10 @@ function scoreWith(
 		[EmailPattern.FirstNameDotLastName, 1],
 	]),
 ) {
-	return new InferredEmailConfidenceScorer(config).scoreCandidates(
-		[candidate],
+	return new InferredEmailConfidenceScorer(config).scoreSingleCandidate(
+		candidate,
 		topPatterns,
-	)[0];
+	);
 }
 
 describe("InferredEmailConfidenceScorer", () => {
@@ -75,12 +75,6 @@ describe("InferredEmailConfidenceScorer", () => {
 		);
 
 		expect(result).toMatchObject({ success: true, confidence: 25 });
-	});
-
-	test("returns no results for an empty candidate list", () => {
-		const scorer = new InferredEmailConfidenceScorer(CONFIG);
-
-		expect(scorer.scoreCandidates([], new Map())).toEqual([]);
 	});
 
 	test("combines domain and SMTP contributions using their weights", () => {
@@ -289,35 +283,23 @@ describe("InferredEmailConfidenceScorer", () => {
 		expect(result).toMatchObject({ success: true, catchAll: "unknown" });
 	});
 
-	test("scores candidates independently while preserving their order", () => {
+	test("scores a single candidate", () => {
 		const scorer = new InferredEmailConfidenceScorer({
 			passingScore: 0,
 			weights: { domainWeight: 1, patternWeight: 0, smtpWeight: 0 },
 		});
 
-		const results = scorer.scoreCandidates(
-			[
-				createCandidate({ email: "first@example.com", domainConfidence: 20 }),
-				createCandidate({ email: "second@example.com", domainConfidence: 80 }),
-			],
+		const result = scorer.scoreSingleCandidate(
+			createCandidate({ email: "second@example.com", domainConfidence: 80 }),
 			new Map(),
 		);
 
-		expect(results).toEqual([
-			{
-				success: true,
-				confidence: 5,
-				catchAll: "not-catch-all",
-				pattern: EmailPattern.FirstNameDotLastName,
-				inferredEmail: "first@example.com",
-			},
-			{
-				success: true,
-				confidence: 65,
-				catchAll: "not-catch-all",
-				pattern: EmailPattern.FirstNameDotLastName,
-				inferredEmail: "second@example.com",
-			},
-		]);
+		expect(result).toEqual({
+			success: true,
+			confidence: 65,
+			catchAll: "not-catch-all",
+			pattern: EmailPattern.FirstNameDotLastName,
+			inferredEmail: "second@example.com",
+		});
 	});
 });

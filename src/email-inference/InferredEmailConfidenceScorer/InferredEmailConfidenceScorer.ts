@@ -33,60 +33,58 @@ export class InferredEmailConfidenceScorer {
 		};
 	}
 
-	scoreCandidates(
-		results: EmailInferenceCandidate[],
+	scoreSingleCandidate(
+		candidate: EmailInferenceCandidate,
 		topPatterns: Map<KnownEmailPattern, number>,
-	): EmailInferenceResults[] {
+	): EmailInferenceResults {
 		const startTime = Date.now();
 		const childLogger = logger.child({
 			serviceName: this.serviceName,
-			results: results.length,
 		});
-		childLogger.info("Scoring Inferred Email Candidates");
+		childLogger.info("Scoring Inferred Email Candidate");
 
-		const res = results.map((res) => {
-			const domainContribution =
-				this.calculateDomainContribution(res.domainConfidence) *
-				this.config.weights.domainWeight;
-			const calculateSMTPContribution =
-				this.calculateSMTPContribution(
-					res.smtpVerificationResult,
-					res.catchAll,
-				) * this.config.weights.smtpWeight;
-			const patternFreqContribution =
-				this.calculatePatternContribution(res.pattern, topPatterns) *
-				this.config.weights.patternWeight;
+		const domainContribution =
+			this.calculateDomainContribution(candidate.domainConfidence) *
+			this.config.weights.domainWeight;
+		const calculateSMTPContribution =
+			this.calculateSMTPContribution(
+				candidate.smtpVerificationResult,
+				candidate.catchAll,
+			) * this.config.weights.smtpWeight;
+		const patternFreqContribution =
+			this.calculatePatternContribution(candidate.pattern, topPatterns) *
+			this.config.weights.patternWeight;
 
-			const score = this.clampScore(
-				Math.ceil(
-					domainContribution +
-						calculateSMTPContribution +
-						patternFreqContribution,
-				),
-			);
+		const score = this.clampScore(
+			Math.ceil(
+				domainContribution +
+					calculateSMTPContribution +
+					patternFreqContribution,
+			),
+		);
 
-			if (score >= this.config.passingScore) {
-				return {
-					catchAll: res.catchAll === "conflicting" ? "unknown" : res.catchAll,
-					confidence: score,
-					success: true,
-					pattern: res.pattern,
-					inferredEmail: res.email,
-				};
-			} else {
-				return {
-					success: false,
-					reason: `Inference failed to meet the passing score of ${this.config.passingScore}`,
-				};
-			}
-		});
+		let inferenceResult: EmailInferenceResults;
+		if (score >= this.config.passingScore) {
+			inferenceResult = {
+				catchAll:
+					candidate.catchAll === "conflicting" ? "unknown" : candidate.catchAll,
+				confidence: score,
+				success: true,
+				pattern: candidate.pattern,
+				inferredEmail: candidate.email,
+			};
+		} else {
+			inferenceResult = {
+				success: false,
+				reason: `Inference failed to meet the passing score of ${this.config.passingScore}`,
+			};
+		}
 
-		const numPassing = res.filter((cur) => cur.success).length;
 		childLogger.info(
-			{ numPassing, durationMs: Date.now() - startTime },
+			{ durationMs: Date.now() - startTime },
 			"Candidate scoring completed",
 		);
-		return res as EmailInferenceResults[];
+		return inferenceResult;
 	}
 
 	private calculateDomainContribution(domainConfidence: number): number {

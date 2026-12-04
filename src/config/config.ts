@@ -10,11 +10,11 @@ export const companyWebsiteCollectionConfig: CompanyWebsiteCollectionConfig = {
 
 export const inferredEmailConfidenceScorerConfig: InferredEmailConfidenceScorerConfig =
 	{
-		passingScore: 75,
+		passingScore: 70,
 		weights: {
-			smtpWeight: 35,
-			domainWeight: 25,
-			patternWeight: 40,
+			smtpWeight: 55,
+			domainWeight: 38,
+			patternWeight: 7,
 		},
 	};
 

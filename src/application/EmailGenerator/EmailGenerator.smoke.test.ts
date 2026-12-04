@@ -96,7 +96,6 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 			lastName: smokeTestLastName!,
 			companyUrl: smokeTestUrl!,
 		});
-		console.log({ result });
 
 		expect(result.success).toBe(true);
 	}, 100_000);

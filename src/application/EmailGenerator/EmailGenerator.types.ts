@@ -1,4 +1,4 @@
-import { EmailPattern, KnownEmailPattern } from "../../shared";
+import { KnownEmailPattern } from "../../shared";
 import { DomainConfidenceScorer } from "../../domain/DomainConfidenceScorer";
 import { DomainResultAndPatternAggregator } from "../../email-inference/DomainResultAndPatternAggregator";
 import {
@@ -30,7 +30,6 @@ export interface EmailGeneratorDependencies {
 
 export interface EmailGeneratorConfig {
 	catchAllEmailLocalPart: string;
-	numPatternsToVerify: number;
 	numDomainsToVerify: number;
 }
 

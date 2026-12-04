@@ -1,18 +1,18 @@
 export enum EmailPattern {
 	FirstNameDotLastName = "{firstName}.{lastName}",
-	FirstInitialLastName = "{firstInitial}{lastName}",
-	FirstNameLastName = "{firstName}{lastName}",
-	FirstInitialDotLastName = "{firstInitial}.{lastName}",
-	FirstName = "{firstName}",
-	FirstNameLastInitial = "{firstName}{lastInitial}",
-	FirstNameDotLastInitial = "{firstName}.{lastInitial}",
-	FirstNameUnderscoreLastName = "{firstName}_{lastName}",
-	FirstNameHyphenLastName = "{firstName}-{lastName}",
 	LastNameDotFirstName = "{lastName}.{firstName}",
+	FirstInitialDotLastName = "{firstInitial}.{lastName}",
+	FirstNameDotLastInitial = "{firstName}.{lastInitial}",
+	FirstNameLastName = "{firstName}{lastName}",
 	LastNameFirstName = "{lastName}{firstName}",
+	FirstInitialLastName = "{firstInitial}{lastName}",
+	FirstNameLastInitial = "{firstName}{lastInitial}",
 	LastNameFirstInitial = "{lastName}{firstInitial}",
-	LastName = "{lastName}",
 	FirstInitialLastInitial = "{firstInitial}{lastInitial}",
+	FirstName = "{firstName}",
+	LastName = "{lastName}",
+	FirstNameHyphenLastName = "{firstName}-{lastName}",
+	FirstNameUnderscoreLastName = "{firstName}_{lastName}",
 	Unknown = "unknown",
 }
 
@@ -25,30 +25,30 @@ export const generateEmailLocalPartMap: Record<
 > = {
 	[EmailPattern.FirstNameDotLastName]: (firstName, lastName) =>
 		`${firstName}.${lastName}`,
-	[EmailPattern.FirstInitialLastName]: (firstName, lastName) =>
-		`${firstName[0]}${lastName}`,
-	[EmailPattern.FirstNameLastName]: (firstName, lastName) =>
-		`${firstName}${lastName}`,
-	[EmailPattern.FirstInitialDotLastName]: (firstName, lastName) =>
-		`${firstName[0]}.${lastName}`,
-	[EmailPattern.FirstName]: (firstName) => firstName,
-	[EmailPattern.FirstNameLastInitial]: (firstName, lastName) =>
-		`${firstName}${lastName[0]}`,
-	[EmailPattern.FirstNameDotLastInitial]: (firstName, lastName) =>
-		`${firstName}.${lastName[0]}`,
-	[EmailPattern.FirstNameUnderscoreLastName]: (firstName, lastName) =>
-		`${firstName}_${lastName}`,
-	[EmailPattern.FirstNameHyphenLastName]: (firstName, lastName) =>
-		`${firstName}-${lastName}`,
 	[EmailPattern.LastNameDotFirstName]: (firstName, lastName) =>
 		`${lastName}.${firstName}`,
+	[EmailPattern.FirstInitialDotLastName]: (firstName, lastName) =>
+		`${firstName[0]}.${lastName}`,
+	[EmailPattern.FirstNameDotLastInitial]: (firstName, lastName) =>
+		`${firstName}.${lastName[0]}`,
+	[EmailPattern.FirstNameLastName]: (firstName, lastName) =>
+		`${firstName}${lastName}`,
 	[EmailPattern.LastNameFirstName]: (firstName, lastName) =>
 		`${lastName}${firstName}`,
+	[EmailPattern.FirstInitialLastName]: (firstName, lastName) =>
+		`${firstName[0]}${lastName}`,
+	[EmailPattern.FirstNameLastInitial]: (firstName, lastName) =>
+		`${firstName}${lastName[0]}`,
 	[EmailPattern.LastNameFirstInitial]: (firstName, lastName) =>
 		`${lastName}${firstName[0]}`,
-	[EmailPattern.LastName]: (_, lastName) => lastName,
 	[EmailPattern.FirstInitialLastInitial]: (firstName, lastName) =>
 		`${firstName[0]}${lastName[0]}`,
+	[EmailPattern.FirstName]: (firstName) => firstName,
+	[EmailPattern.LastName]: (_, lastName) => lastName,
+	[EmailPattern.FirstNameHyphenLastName]: (firstName, lastName) =>
+		`${firstName}-${lastName}`,
+	[EmailPattern.FirstNameUnderscoreLastName]: (firstName, lastName) =>
+		`${firstName}_${lastName}`,
 };
 
 export interface PatternInference {

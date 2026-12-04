@@ -5,15 +5,18 @@ import {
 	generateEmailLocalPartMap,
 	KnownEmailPattern,
 } from "../../shared";
-import { extractDomain, normalizeCompanyURL } from "../../utils";
+import { normalizeCompanyURL } from "../../utils";
 import {
-	DomainResults,
+	DomainResult,
 	EmailGeneratorDependencies,
 	EmailInferenceResults,
 	EmailGeneratorConfig,
 	SearchInformation,
 	EmailInferenceCandidate,
+	SuccessfulEmailInferenceResults,
 } from "./EmailGenerator.types";
+import { DomainAndPatternAggregation } from "../../email-inference";
+import type { SMTPVerificationResult } from "../../verification/SMTPVerifier";
 
 export class EmailGenerator {
 	private readonly serviceName = "EmailGenerator";
@@ -31,89 +34,126 @@ export class EmailGenerator {
 			serviceName: this.serviceName,
 			companyUrl: emailInfo.companyUrl,
 		});
+		childLogger.info("Starting inference");
 
 		try {
-			childLogger.info("Starting inference");
-
-			const normalizedCompanyDomain = extractDomain(emailInfo.companyUrl);
 			const normalizedCompanyUrl = normalizeCompanyURL(emailInfo.companyUrl);
-			if (!normalizedCompanyDomain || !normalizedCompanyUrl)
+			if (!normalizedCompanyUrl)
 				throw new Error("companyUrl is not syntactically correct.");
 
-			const companyUrlDomainResults = await this.getDerivedDomainInformation(
+			let { domainResults, serpConducted, patternFreq } = await this.findDomain(
 				normalizedCompanyUrl,
 				childLogger,
 			);
-			const companyWebsiteEmailEvidence =
-				await this.dependencies.companyWebsiteEmailEvidenceCollector.collect({
-					companyUrl: normalizedCompanyUrl,
-				});
-			const companyWebsiteAggregation =
-				await this.dependencies.domainResultAndPatternAggregator.aggregateEvidence(
-					[...companyWebsiteEmailEvidence],
-				);
+			let rankedDomains = this.getRankedDomains(domainResults);
+			if (!rankedDomains.length) throw new Error("Could not find a domain");
 
-			const pdfSearchEmailEvidence =
-				await this.dependencies.pdfEmailEvidenceCollector.collect({
-					companyUrl: normalizedCompanyUrl,
-					topChoiceDomain: companyWebsiteAggregation.domainResults.length
-						? companyWebsiteAggregation.domainResults.sort((a, b) => {
-								const confidenceDiff = b.confidence - a.confidence;
-								if (confidenceDiff) return confidenceDiff;
+			const catchAllSMTPMap = new Map<string, SMTPVerificationResult>();
+			const smtpAttemptedDomains = new Set<string>();
+			const acceptedCandidatesByDomain = new Map<
+				string,
+				EmailInferenceCandidate
+			>();
 
-								return b.count - a.count;
-							})[0].domain
-						: undefined,
-				});
-
-			const aggregatedResults =
-				this.dependencies.domainResultAndPatternAggregator.aggregateResults([
-					{
-						domainResults: [companyUrlDomainResults],
-						patternFreq: new Map<KnownEmailPattern, number>(),
-					},
-					companyWebsiteAggregation,
-					await this.dependencies.domainResultAndPatternAggregator.aggregateEvidence(
-						pdfSearchEmailEvidence,
-					),
-				]);
-
-			await this.enrichCatchAllStatus(aggregatedResults.domainResults);
-
-			const { topDomains, topPatterns } = this.getTopDomainsAndPatterns(
-				aggregatedResults.domainResults,
-				aggregatedResults.patternFreq,
+			let acceptedCandidate = await this.processNonCatchAllDomains(
+				rankedDomains,
+				smtpAttemptedDomains,
+				catchAllSMTPMap,
+				acceptedCandidatesByDomain,
+				emailInfo,
+				childLogger,
+				patternFreq,
 			);
+			if (acceptedCandidate) {
+				childLogger.info(
+					{
+						confidence: acceptedCandidate.confidence,
+						durationMs: Date.now() - startTime,
+					},
+					"Inference completed",
+				);
+				return acceptedCandidate;
+			}
 
-			const candidates = await this.getInferenceCandidates(
-				topDomains,
-				topPatterns,
+			if (!serpConducted) {
+				const webSearchEmailEvidence =
+					await this.dependencies.webSearchEmailEvidenceCollector.collect({
+						companyUrl: normalizedCompanyUrl,
+						topChoiceDomain: rankedDomains[0]?.domain,
+					});
+				const webSearchAggregation =
+					await this.dependencies.domainResultAndPatternAggregator.aggregateEvidence(
+						webSearchEmailEvidence,
+					);
+				const combinedAggregation =
+					this.dependencies.domainResultAndPatternAggregator.aggregateResults([
+						{ domainResults, patternFreq },
+						webSearchAggregation,
+					]);
+
+				rankedDomains = this.getRankedDomains(
+					combinedAggregation.domainResults,
+				);
+				patternFreq = combinedAggregation.patternFreq;
+
+				acceptedCandidate = await this.processNonCatchAllDomains(
+					rankedDomains,
+					smtpAttemptedDomains,
+					catchAllSMTPMap,
+					acceptedCandidatesByDomain,
+					emailInfo,
+					childLogger,
+					patternFreq,
+				);
+				if (acceptedCandidate) {
+					childLogger.info(
+						{
+							confidence: acceptedCandidate.confidence,
+							durationMs: Date.now() - startTime,
+						},
+						"Inference completed",
+					);
+					return acceptedCandidate;
+				}
+			}
+
+			const pattern = this.getMostPopularPattern(patternFreq);
+			const topCatchAllDomainResult = rankedDomains.find(
+				(domainResult) => domainResult.catchAll !== "not-catch-all",
+			);
+			if (!pattern || !topCatchAllDomainResult)
+				throw new Error("Could not retrieve top pattern or domain result");
+
+			const emailLocalPart = generateEmailLocalPartMap[pattern](
 				emailInfo.firstName,
 				emailInfo.lastName,
-				childLogger,
 			);
-
-			const scoredCandidates: EmailInferenceResults[] =
-				this.dependencies.inferredEmailConfidenceScorer.scoreCandidates(
-					candidates,
-					aggregatedResults.patternFreq,
-				);
-
-			const successCandidates = scoredCandidates.filter((res) => res.success);
-			if (!successCandidates.length)
+			const inferredEmail =
+				`${emailLocalPart}@${topCatchAllDomainResult.domain}`.toLowerCase();
+			const scoredCandidate = this.scoreCandidate(
+				{
+					catchAll: topCatchAllDomainResult.catchAll,
+					domainConfidence: topCatchAllDomainResult.domainConfidence,
+					smtpVerificationResult: await this.dependencies.smtpVerifier.verify(
+						inferredEmail,
+						topCatchAllDomainResult.mxRecords,
+					),
+					pattern,
+					email: inferredEmail,
+				},
+				patternFreq,
+			);
+			if (!scoredCandidate.success)
 				throw new Error("No suitable candidates found");
-			const topCandidate = successCandidates.sort(
-				(a, b) => b.confidence - a.confidence,
-			)[0];
 
 			childLogger.info(
 				{
-					confidence: topCandidate.confidence,
+					confidence: scoredCandidate.confidence,
 					durationMs: Date.now() - startTime,
 				},
 				"Inference completed",
 			);
-			return topCandidate;
+			return scoredCandidate;
 		} catch (err: unknown) {
 			childLogger.error(
 				{ err, durationMs: Date.now() - startTime },
@@ -126,130 +166,209 @@ export class EmailGenerator {
 		}
 	}
 
-	private async getDerivedDomainInformation(
-		companyUrl: string,
+	private async processNonCatchAllDomains(
+		rankedDomains: DomainResult[],
+		smtpAttemptedDomains: Set<string>,
+		catchAllSMTPMap: Map<string, SMTPVerificationResult>,
+		acceptedCandidatesByDomain: Map<string, EmailInferenceCandidate>,
+		emailInfo: SearchInformation,
 		childLogger: Logger,
-	): Promise<DomainResults> {
-		const domain = extractDomain(companyUrl);
-		let mxRecords: string[] = [];
+		patternFreq: Map<KnownEmailPattern, number>,
+	): Promise<SuccessfulEmailInferenceResults | undefined> {
+		for (const domainResult of rankedDomains) {
+			await this.getCatchAllVerification(domainResult, catchAllSMTPMap);
+			if (domainResult.catchAll !== "not-catch-all") continue;
 
-		const domainResultsOverlap: Partial<DomainResults> = {
-			catchAll: "unknown",
-			count: 1,
-			domain,
-		};
+			const existingAcceptedCandidate = acceptedCandidatesByDomain.get(
+				domainResult.domain,
+			);
+			if (existingAcceptedCandidate) {
+				const rescoredCandidate = this.scoreCandidate(
+					{
+						...existingAcceptedCandidate,
+						catchAll: domainResult.catchAll,
+						domainConfidence: domainResult.domainConfidence,
+					},
+					patternFreq,
+				);
+				if (rescoredCandidate.success) return rescoredCandidate;
+				continue;
+			}
 
+			if (smtpAttemptedDomains.has(domainResult.domain)) continue;
+			smtpAttemptedDomains.add(domainResult.domain);
+
+			const firstAcceptedCandidate = await this.getFirstAcceptedCandidate(
+				domainResult,
+				emailInfo.firstName,
+				emailInfo.lastName,
+				childLogger,
+			);
+			if (!firstAcceptedCandidate) continue;
+			acceptedCandidatesByDomain.set(
+				domainResult.domain,
+				firstAcceptedCandidate,
+			);
+
+			const scoredCandidate = this.scoreCandidate(
+				firstAcceptedCandidate,
+				patternFreq,
+			);
+			if (scoredCandidate.success) return scoredCandidate;
+		}
+
+		return undefined;
+	}
+
+	private async findDomain(
+		normalizedCompanyUrl: string,
+		childLogger: Logger,
+	): Promise<DomainAndPatternAggregation & { serpConducted: boolean }> {
 		try {
-			mxRecords =
-				await this.dependencies.mxRecordRetriever.findMXRecords(domain);
+			childLogger.info({ normalizedCompanyUrl }, "Beginning domain search");
 
+			const companyWebsiteEmailEvidence =
+				await this.dependencies.companyWebsiteEmailEvidenceCollector.collect({
+					companyUrl: normalizedCompanyUrl,
+				});
+			const domainAndPatternAggregation =
+				await this.dependencies.domainResultAndPatternAggregator.aggregateEvidence(
+					companyWebsiteEmailEvidence,
+				);
+			if (domainAndPatternAggregation.domainResults.length) {
+				return {
+					...domainAndPatternAggregation,
+					serpConducted: false,
+				};
+			}
+
+			childLogger.debug(
+				{ normalizedCompanyUrl },
+				"Could not find domain through scraping company website, attempting to SERP",
+			);
+
+			const webSearchEmailEvidence =
+				await this.dependencies.webSearchEmailEvidenceCollector.collect({
+					companyUrl: normalizedCompanyUrl,
+				});
+			const webSearchDomainAndPatternAggregation =
+				await this.dependencies.domainResultAndPatternAggregator.aggregateEvidence(
+					webSearchEmailEvidence,
+				);
 			return {
-				...domainResultsOverlap,
-				mxRecords,
-				confidence: this.dependencies.domainConfidenceScorer.validateDomain(
-					companyUrl,
-					domain,
-					companyUrl,
-				).confidence,
-			} as DomainResults;
+				...webSearchDomainAndPatternAggregation,
+				serpConducted: true,
+			};
 		} catch (err: unknown) {
-			childLogger.error({ err }, "Failed to retrieve domain MX records");
-
-			return {
-				...domainResultsOverlap,
-				mxRecords,
-				confidence: 0,
-			} as DomainResults;
+			throw new Error(
+				`Could not find domain information for ${normalizedCompanyUrl}`,
+				{ cause: err },
+			);
 		}
 	}
 
-	private async enrichCatchAllStatus(domains: DomainResults[]): Promise<void> {
-		await Promise.all(
-			domains.map(async (domain) => {
-				const smtpVerification = await this.dependencies.smtpVerifier.verify(
-					`${this.options.catchAllEmailLocalPart}@${domain.domain}`,
-					domain.mxRecords,
-				);
+	private getRankedDomains(domains: DomainResult[]): DomainResult[] {
+		return domains.toSorted((a, b) => {
+			const domainConfidenceDiff = b.domainConfidence - a.domainConfidence;
+			return domainConfidenceDiff ? domainConfidenceDiff : b.count - a.count;
+		});
+	}
 
-				if (smtpVerification.status === "accepted")
-					domain.catchAll = "catch-all";
-				else if (smtpVerification.status === "rejected")
-					domain.catchAll = "not-catch-all";
-				else domain.catchAll = "unknown";
-			}),
+	private async getCatchAllVerification(
+		domainResult: DomainResult,
+		catchAllSMTPMap: Map<string, SMTPVerificationResult>,
+	): Promise<SMTPVerificationResult> {
+		const existingVerification = catchAllSMTPMap.get(domainResult.domain);
+		if (existingVerification) {
+			this.applyCatchAllStatus(domainResult, existingVerification);
+			return existingVerification;
+		}
+
+		const verification = await this.enrichCatchAllStatus(domainResult);
+		catchAllSMTPMap.set(domainResult.domain, verification);
+		return verification;
+	}
+
+	private async enrichCatchAllStatus(
+		domain: DomainResult,
+	): Promise<SMTPVerificationResult> {
+		const smtpVerification = await this.dependencies.smtpVerifier.verify(
+			`${this.options.catchAllEmailLocalPart}@${domain.domain}`,
+			domain.mxRecords,
 		);
+
+		this.applyCatchAllStatus(domain, smtpVerification);
+
+		return smtpVerification;
 	}
 
-	private getTopDomainsAndPatterns(
-		domains: DomainResults[],
-		patternMap: Map<EmailPattern, number>,
-	): { topDomains: DomainResults[]; topPatterns: EmailPattern[] } {
-		return {
-			topPatterns: patternMap
-				.entries()
-				.toArray()
-				.sort((a, b) => b[1] - a[1])
-				.map(([pattern]) => pattern)
-				.slice(0, this.options.numPatternsToVerify),
-
-			topDomains: domains
-				.sort((a, b) => {
-					const confidenceDiff = b.confidence - a.confidence;
-					return confidenceDiff ? confidenceDiff : b.count - a.count;
-				})
-				.slice(0, this.options.numDomainsToVerify),
-		};
+	private applyCatchAllStatus(
+		domain: DomainResult,
+		smtpVerification: SMTPVerificationResult,
+	): void {
+		if (smtpVerification.status === "accepted") domain.catchAll = "catch-all";
+		else if (smtpVerification.status === "rejected")
+			domain.catchAll = "not-catch-all";
+		else domain.catchAll = "unknown";
 	}
 
-	private async getInferenceCandidates(
-		topDomains: DomainResults[],
-		topPatterns: EmailPattern[],
+	private getMostPopularPattern(
+		patternFreq: Map<KnownEmailPattern, number>,
+	): KnownEmailPattern | undefined {
+		let topPattern: KnownEmailPattern | undefined = undefined;
+		for (const [pattern, count] of patternFreq) {
+			const curTopCount = topPattern ? (patternFreq.get(topPattern) ?? 0) : 0;
+			if (count > curTopCount) topPattern = pattern;
+		}
+
+		return topPattern;
+	}
+
+	private scoreCandidate(
+		candidate: EmailInferenceCandidate,
+		patternFreq: Map<KnownEmailPattern, number>,
+	): EmailInferenceResults {
+		return this.dependencies.inferredEmailConfidenceScorer.scoreCandidates(
+			[candidate],
+			patternFreq,
+		)[0];
+	}
+
+	private async getFirstAcceptedCandidate(
+		topDomain: DomainResult,
 		firstName: string,
 		lastName: string,
 		childLogger: Logger,
-	): Promise<EmailInferenceCandidate[]> {
-		if (!topDomains.length) return [];
+	): Promise<EmailInferenceCandidate | undefined> {
+		for (const pattern of Object.values(EmailPattern)) {
+			if (pattern === EmailPattern.Unknown) continue;
 
-		const smtpRes = await Promise.allSettled(
-			topDomains.flatMap((domain) =>
-				topPatterns.map(async (pattern): Promise<EmailInferenceCandidate> => {
-					if (pattern === EmailPattern.Unknown)
-						throw new Error(
-							"Could not complete verfication for this email as it is based off of an unknown pattern",
-						);
+			const domain = topDomain.domain;
+			const emailLocalPart = generateEmailLocalPartMap[pattern](
+				firstName,
+				lastName,
+			);
+			const email = `${emailLocalPart}@${domain}`.toLowerCase();
 
-					const emailLocalPart = generateEmailLocalPartMap[pattern](
-						firstName,
-						lastName,
-					);
-					const email = `${emailLocalPart}@${domain.domain}`.toLowerCase();
-
+			try {
+				const smtpVerification = await this.dependencies.smtpVerifier.verify(
+					email,
+					topDomain.mxRecords,
+				);
+				if (smtpVerification.status === "accepted") {
 					return {
-						catchAll: domain.catchAll,
-						domainConfidence: domain.confidence,
-						smtpVerificationResult: await this.dependencies.smtpVerifier.verify(
-							email,
-							domain.mxRecords,
-						),
-						pattern,
+						catchAll: topDomain.catchAll,
+						domainConfidence: topDomain.domainConfidence,
+						smtpVerificationResult: smtpVerification,
+						pattern: pattern,
 						email,
 					};
-				}),
-			),
-		);
-
-		const successfulRequests = smtpRes.filter(
-			(res) => res.status === "fulfilled",
-		);
-		if (!successfulRequests.length) {
-			const errorReasons = smtpRes
-				.filter((res) => res.status === "rejected")
-				.map((res) => res.reason);
-
-			for (const err of errorReasons)
-				childLogger.warn({ err }, "SMTP verification failed");
+				}
+			} catch (err: unknown) {
+				childLogger.warn({ err, email }, "SMTP verification failed");
+			}
 		}
 
-		return successfulRequests.map((res) => res.value);
+		return undefined;
 	}
 }

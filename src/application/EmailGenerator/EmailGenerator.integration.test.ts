@@ -6,7 +6,7 @@ import { DocumentClamper } from "../../processing/DocumentClamper";
 import { EmailExtractor } from "../../processing/EmailExtractor";
 import {
 	CompanyWebsiteCollector,
-	PdfSearchCollector,
+	WebSearchCollector,
 } from "../../evidence/EmailEvidenceCollector";
 import { EmailPattern } from "../../shared";
 import { EmailPatternInferrer } from "../../email-inference/EmailPatternInferrer";
@@ -53,7 +53,11 @@ describe("EmailGenerator integration", () => {
 					else if (command.startsWith("MAIL FROM:"))
 						socket.write("250 sender ok\r\n");
 					else if (command.startsWith("RCPT TO:"))
-						socket.write("250 recipient ok\r\n");
+						socket.write(
+							command.includes("emailSnifferCatchAllTestingLocal")
+								? "550 mailbox unavailable\r\n"
+								: "250 recipient ok\r\n",
+						);
 
 					lineEnd = requestBuffer.indexOf("\r\n");
 				}
@@ -134,7 +138,7 @@ describe("EmailGenerator integration", () => {
 					},
 					{ numPagesToCrawl: 20 },
 				),
-				pdfEmailEvidenceCollector: new PdfSearchCollector({
+				webSearchEmailEvidenceCollector: new WebSearchCollector({
 					websiteCrawler: websiteEmailCrawler,
 					domainConfidenceScorer,
 					webSearcher,
@@ -146,7 +150,6 @@ describe("EmailGenerator integration", () => {
 			},
 			{
 				catchAllEmailLocalPart: "emailSnifferCatchAllTestingLocal",
-				numPatternsToVerify: 5,
 				numDomainsToVerify: 5,
 			},
 		);

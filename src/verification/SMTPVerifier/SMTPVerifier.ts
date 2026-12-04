@@ -35,6 +35,7 @@ export class SMTPVerifier {
 		mxRecords: string[],
 	): Promise<SMTPVerificationResult> {
 		const startTime = Date.now();
+
 		const domain = extractDomain(email);
 		const childLogger = logger.child({
 			serviceName: this.serviceName,

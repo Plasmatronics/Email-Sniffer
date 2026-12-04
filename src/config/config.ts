@@ -20,7 +20,6 @@ export const inferredEmailConfidenceScorerConfig: InferredEmailConfidenceScorerC
 
 export const emailGeneratorConfig: EmailGeneratorConfig = {
 	catchAllEmailLocalPart: "emailSnifferCatchAllTestingLocal",
-	numPatternsToVerify: 5,
 	numDomainsToVerify: 3,
 };
 

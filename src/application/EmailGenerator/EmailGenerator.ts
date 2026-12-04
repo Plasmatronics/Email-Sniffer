@@ -328,10 +328,10 @@ export class EmailGenerator {
 		candidate: EmailInferenceCandidate,
 		patternFreq: Map<KnownEmailPattern, number>,
 	): EmailInferenceResults {
-		return this.dependencies.inferredEmailConfidenceScorer.scoreCandidates(
-			[candidate],
+		return this.dependencies.inferredEmailConfidenceScorer.scoreSingleCandidate(
+			candidate,
 			patternFreq,
-		)[0];
+		);
 	}
 
 	private async getFirstAcceptedCandidate(

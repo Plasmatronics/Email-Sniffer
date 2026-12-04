@@ -67,26 +67,25 @@ function createGenerator() {
 	const inferredEmailConfidenceScorer = new InferredEmailConfidenceScorer(
 		INFERRED_EMAIL_SCORER_CONFIG,
 	);
-	vi.spyOn(inferredEmailConfidenceScorer, "scoreCandidates").mockImplementation(
-		(candidates) =>
-			candidates
-				.map((candidate) => ({
-					...(candidate.smtpVerificationResult.status === "accepted"
-						? {
-								success: true as const,
-								confidence: candidate.domainConfidence,
-								catchAll:
-									candidate.catchAll === "conflicting"
-										? ("unknown" as const)
-										: candidate.catchAll,
-								pattern: candidate.pattern,
-								inferredEmail: candidate.email,
-							}
-						: {
-								success: false as const,
-								reason: "SMTP verification did not accept the candidate",
-							}),
-				})),
+	vi.spyOn(
+		inferredEmailConfidenceScorer,
+		"scoreSingleCandidate",
+	).mockImplementation((candidate) =>
+		candidate.smtpVerificationResult.status === "accepted"
+			? {
+					success: true,
+					confidence: candidate.domainConfidence,
+					catchAll:
+						candidate.catchAll === "conflicting"
+							? "unknown"
+							: candidate.catchAll,
+					pattern: candidate.pattern,
+					inferredEmail: candidate.email,
+				}
+			: {
+					success: false,
+					reason: "SMTP verification did not accept the candidate",
+			},
 	);
 
 	const verify = vi
@@ -262,13 +261,11 @@ describe("EmailGenerator", () => {
 			message: "mailbox accepted",
 		});
 		vi.mocked(
-			inferredEmailConfidenceScorer.scoreCandidates,
-		).mockImplementation(() => [
-			{
-				success: false,
-				reason: "score below threshold",
-			},
-		]);
+			inferredEmailConfidenceScorer.scoreSingleCandidate,
+		).mockImplementation(() => ({
+			success: false,
+			reason: "score below threshold",
+		}));
 
 		await expect(
 			generator.inferEmail({
@@ -312,13 +309,11 @@ describe("EmailGenerator", () => {
 			},
 		]);
 		vi.mocked(
-			inferredEmailConfidenceScorer.scoreCandidates,
-		).mockImplementationOnce(() => [
-			{
-				success: false,
-				reason: "insufficient confidence",
-			},
-		]);
+			inferredEmailConfidenceScorer.scoreSingleCandidate,
+		).mockImplementationOnce(() => ({
+			success: false,
+			reason: "insufficient confidence",
+		}));
 
 		await expect(
 			generator.inferEmail({
@@ -331,7 +326,9 @@ describe("EmailGenerator", () => {
 			pattern: EmailPattern.FirstNameDotLastName,
 			inferredEmail: "alice.smith@example.com",
 		});
-		expect(inferredEmailConfidenceScorer.scoreCandidates).toHaveBeenCalledTimes(
+		expect(
+			inferredEmailConfidenceScorer.scoreSingleCandidate,
+		).toHaveBeenCalledTimes(
 			2,
 		);
 	});

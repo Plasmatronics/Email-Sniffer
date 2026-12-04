@@ -11,7 +11,9 @@ export interface EnvConfig {
 	logLevel: string;
 	runLiveBenchmark: string;
 	smokeTestEmail?: string;
-	smokeTestFetchUrl?: string;
+	smokeTestUrl?: string;
+	smokeTestFirstName?: string;
+	smokeTestLastName?: string;
 }
 
 export function loadEnv(): Readonly<EnvConfig> {
@@ -20,11 +22,13 @@ export function loadEnv(): Readonly<EnvConfig> {
 		SMTP_EHLO_HOSTNAME: ehloHostName,
 		SERVER_PORT: serverPort,
 		SERPER_API_KEY: apiKey,
-		SMOKE_TEST_FETCH_URL: smokeTestFetchUrl,
 		LOG_LEVEL: logLevel,
 		NODE_ENV: nodeEnv,
 		SMOKE_TEST_EMAIL: smokeTestEmail,
 		RUN_LIVE_BENCHMARK: runLiveBenchmark,
+		SMOKE_TEST_URL: smokeTestUrl,
+		SMOKE_TEST_FIRST_NAME: smokeTestFirstName,
+		SMOKE_TEST_LAST_NAME: smokeTestLastName,
 	} = process.env;
 
 	if (!fromEmail)
@@ -52,8 +56,10 @@ export function loadEnv(): Readonly<EnvConfig> {
 		serverPort: serverPortNumber,
 		apiKey,
 		nodeEnv,
-		smokeTestFetchUrl,
+		smokeTestUrl,
 		smokeTestEmail,
+		smokeTestFirstName,
+		smokeTestLastName,
 		logLevel: logLevel ?? "info",
 		runLiveBenchmark: runLiveBenchmark ?? "false",
 	});

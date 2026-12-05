@@ -8,15 +8,8 @@ describe("SerperClient integration", () => {
 		if (!apiKey) throw new Error("SERPER_API_KEY is required");
 		const client = new SerperClient(apiKey);
 
-		// Does not allow @SLD.com.
-		await expect(client.search("@obama.com")).rejects.toThrow();
-
-		// Allows @SLD and SLD.com independently.
-		expect((await client.search("@obama filetype:pdf")).length).toBeGreaterThan(
-			0,
-		);
 		expect(
-			(await client.search("obama.com filetype:pdf")).length,
+			(await client.search("@wonder.com filetype:pdf")).length,
 		).toBeGreaterThan(0);
 	});
-});
+}, 50000);

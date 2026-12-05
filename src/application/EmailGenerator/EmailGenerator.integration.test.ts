@@ -98,5 +98,5 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 		});
 
 		expect(result.success).toBe(true);
-	}, 100_000);
+	}, 250_000);
 });

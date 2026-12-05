@@ -11,7 +11,6 @@ import {
 } from "../EmailEvidenceCollector";
 import { DEFAULT_WEBSITE_FETCHER_CONFIG } from "../../../crawling";
 import { logger } from "../../../infrastructure";
-import { getDomainWithoutSuffix } from "tldts";
 
 export interface WebSearchCollectionInput {
 	companyUrl: string;
@@ -45,9 +44,9 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 		childLogger.debug("Collecting web search evidence");
 
 		const normalizedCompanyUrl = extractDomain(companyUrl);
-		const normalizedTopChoiceDomain = getDomainWithoutSuffix(
-			topChoiceDomain ?? "",
-		);
+		const normalizedTopChoiceDomain = topChoiceDomain
+			? extractDomain(topChoiceDomain)
+			: "";
 
 		if (!normalizedCompanyUrl || !normalizedTopChoiceDomain) {
 			if (topChoiceDomain && !normalizedTopChoiceDomain)
@@ -125,7 +124,7 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 			res.status === "fulfilled" ? res.value : [],
 		);
 		childLogger.debug(
-			{ evidence: evidence.length, durationMs: Date.now() - startTime },
+			{ evidence: evidence, durationMs: Date.now() - startTime },
 			"Evidence collection completed",
 		);
 

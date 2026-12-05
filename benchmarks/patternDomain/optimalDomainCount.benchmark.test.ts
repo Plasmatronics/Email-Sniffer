@@ -14,11 +14,19 @@ import { emailGeneratorConfig } from "../../src/config";
 
 const logPath = resolve(__dirname, "benchmark.log");
 const checkpointPath = resolve(__dirname, "checkpoint.jsonl");
+const BENCHMARK_COOLDOWN_MS = 2_000;
+
+const waitForBenchmarkCooldown = async (): Promise<void> => {
+	await new Promise<void>((resolve) =>
+		setTimeout(resolve, BENCHMARK_COOLDOWN_MS),
+	);
+};
 
 describe("searchQuery benchmark", () => {
 	const matchedByQuery = new Map<string, number>();
 	const checkpointMap: Record<string, boolean> = {};
 	let fetcher: PlaywrightWebsiteFetcher | undefined;
+	let hasRunLiveCase = false;
 
 	beforeAll(async () => {
 		try {
@@ -67,6 +75,8 @@ describe("searchQuery benchmark", () => {
 							numDomainsToVerify,
 						},
 					});
+					if (hasRunLiveCase) await waitForBenchmarkCooldown();
+					hasRunLiveCase = true;
 
 					const result = await generator.inferEmail({
 						firstName: entry.firstName,
@@ -89,6 +99,7 @@ describe("searchQuery benchmark", () => {
 							`  Result: ${matched ? "MATCH" : "MISS"}`,
 							`  Expected: ${entry.goldenResults.join(", ")}`,
 							`  Received: ${result.success ? result.inferredEmail : "N/A"}`,
+							`  Catch All: ${result.success ? result.catchAll : "N/A"}`,
 							"",
 						].join("\n"),
 						logPath,

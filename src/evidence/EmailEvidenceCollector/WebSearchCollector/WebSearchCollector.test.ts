@@ -118,6 +118,21 @@ describe("WebSearchCollector", () => {
 		);
 	});
 
+	test.each(["example.com", "example.io", "example.co.uk"])(
+		"preserves the valid domain suffix in the search query: %s",
+		async (topChoiceDomain) => {
+			const { collector, fetchResults } = createCollector();
+			fetchResults.mockResolvedValue([]);
+
+			await collector.collect({
+				companyUrl: COMPANY_URL,
+				topChoiceDomain,
+			});
+
+			expect(fetchResults).toHaveBeenCalledWith(`@${topChoiceDomain}`);
+		},
+	);
+
 	test("returns an empty list when search returns no results", async () => {
 		const { collector, fetchResults, crawl } = createCollector();
 		fetchResults.mockResolvedValue([]);

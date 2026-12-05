@@ -12,7 +12,7 @@ If you instead want to clone the repo locally follow the below steps.
 
 - Node.js 20 or newer
 - npm
-- A [Serper](https://serper.dev/) API key
+- A [SerpApi](https://serpapi.com/search-api) API key
 - An email address and EHLO hostname for SMTP verification
 
 ## Setup
@@ -28,7 +28,7 @@ Create a .env file and transfer the mocked variables from the example .env to yo
 | Variable                | Description                                          |
 | ----------------------- | ---------------------------------------------------- |
 | `FROM_MAILBOX`          | Mailbox used as the sender during SMTP verification. |
-| `SERPER_API_KEY`        | API key used for web searches through Serper.        |
+| `SERP_API_KEY`          | API key used for web searches through Serp.          |
 | `SMTP_EHLO_HOSTNAME`    | Hostname sent in the SMTP `EHLO` command.            |
 | `SERVER_PORT`           | Port on which the HTTP server listens.               |
 | `NODE_ENV`              | Environment setting                                  |
@@ -101,7 +101,7 @@ The endpoint returns `200` when all vital integrations are healthy and `503` oth
 - `src/email-inference` — Email-pattern inference and confidence aggregation
 - `src/evidence` — Evidence collection from company websites and PDF search
 - `src/infrastructure` — Internal Infrastructure, including logging
-- `src/integrations` — External service integrations, such as Serper
+- `src/integrations` — External service integrations, such as SerpApi
 - `src/processing` — Text chunking, document clamping, and email extraction
 - `src/search` — Web search functionality
 - `src/shared` — Shared email-pattern definitions

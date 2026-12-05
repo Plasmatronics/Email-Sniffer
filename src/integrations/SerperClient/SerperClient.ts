@@ -1,36 +1,42 @@
 import axios from "axios";
 import { SerperResponseSchema } from "./serperSchemas";
 import { HealthCheck, SnifferIntegration, WebSearchResult } from "../../types";
+import { logger } from "../../infrastructure";
+import { getJson } from "serpapi";
 
 export interface WebSearchClient {
 	search(query: string): Promise<WebSearchResult[]>;
 }
 
-//20 searches supported per given query
 export class SerperClient implements WebSearchClient, SnifferIntegration {
-	private readonly service = "SerperClient";
+	private readonly serviceName = "SerperClient";
 
 	constructor(private readonly apiKey: string) {}
 
 	async search(query: string): Promise<WebSearchResult[]> {
 		try {
-			const data = {
+			const startTime = Date.now();
+			const childLogger = logger.child({
+				serviceName: this.serviceName,
+				query,
+			});
+			childLogger.info("Initializing Serping");
+			const response = await getJson({
+				engine: "google",
+				api_key: this.apiKey,
 				q: query,
-			};
+				location: "United States",
+			});
 
-			const response = await axios.post(
-				"https://google.serper.dev/search",
-				data,
-				{
-					headers: {
-						"X-API-KEY": this.apiKey,
-						"Content-Type": "application/json",
-					},
-				},
+			const organicResults = SerperResponseSchema.parse(
+				response.organic_results,
 			);
 
-			const parsedApiRes = SerperResponseSchema.parse(response.data);
-			return parsedApiRes.organic;
+			childLogger.info(
+				{ results: organicResults.length, durationMs: Date.now() - startTime },
+				"Serp completed",
+			);
+			return organicResults;
 		} catch (err: unknown) {
 			if (axios.isAxiosError(err)) {
 				const details = err.response?.data
@@ -66,14 +72,14 @@ export class SerperClient implements WebSearchClient, SnifferIntegration {
 			return {
 				isHealthy: true,
 				requestTime: Date.now() - startTime,
-				service: this.service,
+				service: this.serviceName,
 			};
 		} catch (err: unknown) {
 			return {
 				isHealthy: false,
 				requestTime: Date.now() - startTime,
-				service: this.service,
-				message: `An error occurred while health testing ${this.service}: ${err instanceof Error ? err.message : "Unable to connect to the internet"}`,
+				service: this.serviceName,
+				message: `An error occurred while health testing ${this.serviceName}: ${err instanceof Error ? err.message : "Unable to connect to the internet"}`,
 			};
 		}
 	}

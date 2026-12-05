@@ -1,61 +1,59 @@
 import axios, { type AxiosResponse } from "axios";
+import { getJson } from "serpapi";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { SerperClient } from "./SerperClient";
 
+vi.mock("serpapi", () => ({
+	getJson: vi.fn(),
+}));
+
 const apiResponse = {
-	organic: [
+	organic_results: [
 		{
+			position: 1,
 			title: "Wonder",
 			link: "https://wonder.com/",
 			snippet: "Wonder's official website.",
-			position: 1,
 		},
 	],
-	peopleAlsoAsk: [],
-	relatedSearches: [],
 };
 
 describe("SerperClient", () => {
-	const post = vi.spyOn(axios, "post");
+	const search = vi.mocked(getJson);
 	const head = vi.spyOn(axios, "head");
 
 	beforeEach(() => {
-		post.mockReset();
-		post.mockResolvedValue({ data: apiResponse } as AxiosResponse);
+		search.mockReset();
+		search.mockResolvedValue(apiResponse);
 		head.mockReset();
 		head.mockResolvedValue({ status: 204 } as AxiosResponse);
 	});
 
-	test("sends the query and API key to Serper", async () => {
+	test("sends the query and API key to SerpApi", async () => {
 		const client = new SerperClient("test-api-key");
 
 		await client.search("OpenAI");
 
-		expect(post).toHaveBeenCalledWith(
-			"https://google.serper.dev/search",
-			{ q: "OpenAI" },
-			{
-				headers: {
-					"X-API-KEY": "test-api-key",
-					"Content-Type": "application/json",
-				},
-			},
-		);
+		expect(search).toHaveBeenCalledWith({
+			engine: "google",
+			api_key: "test-api-key",
+			q: "OpenAI",
+			location: "United States",
+		});
 	});
 
 	test("returns validated organic search results", async () => {
 		const client = new SerperClient("test-api-key");
 
-		await expect(client.search("Wonder")).resolves.toEqual(apiResponse.organic);
+		await expect(client.search("Wonder")).resolves.toEqual(
+			apiResponse.organic_results,
+		);
 	});
 
 	test("rejects a malformed API response", async () => {
-		post.mockResolvedValue({
-			data: {
-				...apiResponse,
-				organic: [{ link: "https://wonder.com/", position: 1 }],
-			},
-		} as AxiosResponse);
+		search.mockResolvedValue({
+			organic_results: [{ link: "https://wonder.com/", position: 1 }],
+		});
 		const client = new SerperClient("test-api-key");
 
 		await expect(client.search("Wonder")).rejects.toThrow(
@@ -64,7 +62,7 @@ describe("SerperClient", () => {
 	});
 
 	test("reports HTTP failures", async () => {
-		post.mockRejectedValue(new Error("request failed"));
+		search.mockRejectedValue(new Error("request failed"));
 		const client = new SerperClient("test-api-key");
 
 		await expect(client.search("Wonder")).rejects.toThrow(

@@ -64,7 +64,7 @@ export class WebSearcher {
 
 			childLogger.debug(
 				{
-					results: successfulSearchResults.length,
+					results: successfulSearchResults,
 					durationMs: Date.now() - startTime,
 				},
 				"Search results fetched",

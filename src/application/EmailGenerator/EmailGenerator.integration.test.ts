@@ -51,7 +51,7 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 		if (websiteFetcher) await websiteFetcher.close();
 	});
 
-	test("returns a candidate for Steven Secreti at garnerhealth.com", async () => {
+	test("EmailGenerator Integration Test", async () => {
 		const websiteCrawler = new WebsiteEmailCrawler(
 			[new HTMLParserStrategy(), new PDFParserStrategy()],
 			new EmailExtractor(new TextChunker(), new DocumentClamper()),
@@ -98,5 +98,5 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 		});
 
 		expect(result.success).toBe(true);
-	}, 100_000);
+	}, 250_000);
 });

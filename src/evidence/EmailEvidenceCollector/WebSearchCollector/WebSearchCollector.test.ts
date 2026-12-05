@@ -106,7 +106,7 @@ describe("WebSearchCollector", () => {
 			},
 		]);
 
-		expect(fetchResults).toHaveBeenCalledWith("@example");
+		expect(fetchResults).toHaveBeenCalledWith("@example.com");
 		expect(crawl).toHaveBeenCalledWith(SEARCH_URL, {
 			maxPages: 1,
 			...DEFAULT_WEBSITE_FETCHER_CONFIG,

@@ -66,7 +66,7 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 
 		const searchResults = await this.dependencies.webSearcher.fetchResults(
 			normalizedTopChoiceDomain
-				? `@${normalizedTopChoiceDomain}`
+				? `@${normalizedTopChoiceDomain}.com`
 				: normalizedCompanyUrl,
 		);
 
@@ -125,7 +125,7 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 			res.status === "fulfilled" ? res.value : [],
 		);
 		childLogger.debug(
-			{ evidence: evidence.length, durationMs: Date.now() - startTime },
+			{ evidence: evidence, durationMs: Date.now() - startTime },
 			"Evidence collection completed",
 		);
 

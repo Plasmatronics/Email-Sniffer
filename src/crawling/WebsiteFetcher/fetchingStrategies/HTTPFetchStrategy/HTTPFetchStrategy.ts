@@ -1,34 +1,53 @@
-import { BrowserContext } from "playwright";
+import { APIResponse, BrowserContext } from "playwright";
+import { FetchResult, WebsiteFetcherConfig } from "../../websiteFetcher.types";
 import {
-	FetchResult,
 	FetchStrategy,
-	WebsiteFetcherConfig,
-} from "../../websiteFetcher.types";
+	HttpResponseError,
+	NormalizedResponse,
+} from "../FetchingStrategy";
+import { getResponseDocumentType } from "../../../../utils";
 
-export class HTTPFetchStrategy implements FetchStrategy {
-	constructor(private readonly context: BrowserContext) {}
+export class HTTPFetchStrategy extends FetchStrategy<APIResponse<any>> {
+	constructor(private readonly context: BrowserContext) {
+		super();
+	}
 
-	supports(url: string): boolean {
+	isPreferredStrategy(url: string): boolean {
 		return /\.pdf(?:[?#]|$)/i.test(url);
 	}
 
-	async fetch(url: string, config: WebsiteFetcherConfig): Promise<FetchResult> {
+	async fetch(
+		url: string,
+		config: WebsiteFetcherConfig,
+	): Promise<FetchResult | undefined> {
 		const response = await this.context.request.get(url, {
 			timeout: config.timeout,
 		});
 
-		if (!response.ok()) {
-			throw new Error(`HTTP ${response.status()} for ${url}`);
+		if (!response || !response.ok()) {
+			throw new HttpResponseError(response?.status(), url);
 		}
 
-		const buffer = Buffer.from(await response.body());
-		if (buffer.byteLength > config.maxContentLength) {
+		const normalizedResponse = await this.normalizeResponse(response);
+		if (!normalizedResponse) return undefined;
+		if (normalizedResponse.body.byteLength > config.maxContentLength) {
 			throw new Error("Content exceeds maximum length");
 		}
 
 		return {
-			data: buffer,
-			contentType: response.headers()["content-type"] ?? null,
+			data: normalizedResponse.body,
+			contentType: normalizedResponse.contentType,
 		};
+	}
+
+	protected async normalizeResponse(
+		response: APIResponse<any>,
+	): Promise<NormalizedResponse | undefined> {
+		const body = Buffer.from(await response.body());
+		const contentType = response.headers()["content-type"] ?? null;
+		const documentType = getResponseDocumentType(contentType, body);
+		if (documentType !== "pdf") return undefined;
+
+		return { body, contentType: "application/pdf", documentType };
 	}
 }

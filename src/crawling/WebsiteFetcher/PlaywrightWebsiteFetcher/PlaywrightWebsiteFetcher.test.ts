@@ -2,6 +2,10 @@ import { chromium } from "playwright-extra";
 import type { Browser, BrowserContext, Page, Response } from "playwright";
 import { describe, expect, test, vi } from "vitest";
 import { PlaywrightWebsiteFetcher } from "./PlaywrightWebsiteFetcher";
+import type {
+	FetchResponse,
+	FetchStrategy,
+} from "../fetchingStrategies/FetchingStrategy";
 
 const launch = vi.spyOn(chromium, "launch");
 
@@ -18,6 +22,7 @@ async function createFetcher(
 	overrides: {
 		content?: string;
 		response?: Partial<Response> | null;
+		fetchingStrategies?: FetchStrategy<FetchResponse>[];
 	} = {},
 ) {
 	const page = {
@@ -28,6 +33,7 @@ async function createFetcher(
 						ok: () => true,
 						status: () => 200,
 						headerValue: vi.fn().mockResolvedValue("text/html; charset=utf-8"),
+						body: vi.fn().mockResolvedValue(Buffer.from("http response")),
 					},
 		),
 		content: vi
@@ -36,20 +42,21 @@ async function createFetcher(
 		evaluate: vi.fn().mockResolvedValue(undefined),
 		close: vi.fn().mockResolvedValue(undefined),
 	} as unknown as Page;
+	const requestGet = vi.fn().mockResolvedValue(
+		overrides.response !== undefined
+			? overrides.response
+			: {
+					ok: () => true,
+					status: () => 200,
+					headers: () => ({
+						"content-type": "text/html; charset=utf-8",
+					}),
+					body: vi.fn().mockResolvedValue(Buffer.from("http content")),
+				},
+	);
 	const context = {
 		request: {
-			get: vi.fn().mockResolvedValue(
-				overrides.response !== undefined
-					? overrides.response
-					: {
-							ok: () => true,
-							status: () => 200,
-							headers: () => ({
-								"content-type": "text/html; charset=utf-8",
-							}),
-							body: vi.fn().mockResolvedValue(Buffer.from("http content")),
-						},
-			),
+			get: requestGet,
 		},
 		close: vi.fn().mockResolvedValue(undefined),
 	} as unknown as BrowserContext;
@@ -62,16 +69,20 @@ async function createFetcher(
 	launch.mockResolvedValue(browser);
 
 	return {
-		fetcher: await PlaywrightWebsiteFetcher.createFetcher({}),
+		fetcher: await PlaywrightWebsiteFetcher.createFetcher(
+			{},
+			overrides.fetchingStrategies,
+		),
 		browser,
 		context,
 		page,
+		requestGet,
 	};
 }
 
 describe("PlaywrightWebsiteFetcher", () => {
 	test("fetches page content and response content type", async () => {
-		const { fetcher, browser, page } = await createFetcher();
+		const { fetcher, browser, page, requestGet } = await createFetcher();
 
 		await expect(fetcher.fetch("https://example.com", config)).resolves.toEqual(
 			{
@@ -80,6 +91,7 @@ describe("PlaywrightWebsiteFetcher", () => {
 			},
 		);
 		expect(browser.newPage).toHaveBeenCalledOnce();
+		expect(requestGet).not.toHaveBeenCalled();
 		expect(launch).toHaveBeenCalled();
 		expect(page.goto).toHaveBeenCalledWith("https://example.com", {
 			waitUntil: "domcontentloaded",
@@ -89,7 +101,7 @@ describe("PlaywrightWebsiteFetcher", () => {
 
 	test("fetches raw response bytes for non-HTML content", async () => {
 		const pdf = Buffer.from("%PDF-1.7");
-		const { fetcher, page } = await createFetcher({
+		const { fetcher, browser, page, requestGet } = await createFetcher({
 			response: {
 				ok: () => true,
 				status: () => 200,
@@ -105,6 +117,32 @@ describe("PlaywrightWebsiteFetcher", () => {
 			contentType: "application/pdf",
 		});
 		expect(page.content).not.toHaveBeenCalled();
+		expect(browser.newPage).not.toHaveBeenCalled();
+		expect(requestGet).toHaveBeenCalledOnce();
+	});
+
+	test("tries the next strategy when the preferred strategy has no result", async () => {
+		const preferredStrategy = {
+			isPreferredStrategy: vi.fn().mockReturnValue(true),
+			fetch: vi.fn().mockResolvedValue(undefined),
+		} as unknown as FetchStrategy<FetchResponse>;
+		const fallbackResult = {
+			data: Buffer.from("fallback"),
+			contentType: "text/plain",
+		};
+		const fallbackStrategy = {
+			isPreferredStrategy: vi.fn().mockReturnValue(false),
+			fetch: vi.fn().mockResolvedValue(fallbackResult),
+		} as unknown as FetchStrategy<FetchResponse>;
+		const { fetcher } = await createFetcher({
+			fetchingStrategies: [fallbackStrategy, preferredStrategy],
+		});
+
+		await expect(
+			fetcher.fetch("https://example.com/page", config),
+		).resolves.toEqual(fallbackResult);
+		expect(preferredStrategy.fetch).toHaveBeenCalledOnce();
+		expect(fallbackStrategy.fetch).toHaveBeenCalledOnce();
 	});
 
 	test("closes the page after a successful fetch", async () => {
@@ -126,7 +164,7 @@ describe("PlaywrightWebsiteFetcher", () => {
 	});
 
 	test("rejects an unsuccessful HTTP response", async () => {
-		const { fetcher, page } = await createFetcher({
+		const { fetcher, page, requestGet } = await createFetcher({
 			response: {
 				ok: () => false,
 				status: () => 404,
@@ -137,6 +175,7 @@ describe("PlaywrightWebsiteFetcher", () => {
 			fetcher.fetch("https://example.com/missing", config),
 		).rejects.toThrow("HTTP 404 for https://example.com/missing");
 		expect(page.close).toHaveBeenCalledOnce();
+		expect(requestGet).not.toHaveBeenCalled();
 	});
 
 	test("rejects when Playwright returns no response", async () => {

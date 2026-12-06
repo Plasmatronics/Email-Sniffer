@@ -8,8 +8,12 @@ describe("HTTPFetchStrategy", () => {
 	test("supports PDF URLs", () => {
 		const strategy = new HTTPFetchStrategy({} as BrowserContext);
 
-		expect(strategy.supports("https://example.com/report.pdf")).toBe(true);
-		expect(strategy.supports("https://example.com/page")).toBe(false);
+		expect(strategy.isPreferredStrategy("https://example.com/report.pdf")).toBe(
+			true,
+		);
+		expect(strategy.isPreferredStrategy("https://example.com/page")).toBe(
+			false,
+		);
 	});
 
 	test("fetches raw response bytes through the browser context request API", async () => {

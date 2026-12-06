@@ -1,34 +1,49 @@
-import { Browser, Page } from "playwright";
+import { Browser, Page, Response } from "playwright";
+import { FetchResult, WebsiteFetcherConfig } from "../../websiteFetcher.types";
 import {
-	FetchResult,
 	FetchStrategy,
-	WebsiteFetcherConfig,
-} from "../../websiteFetcher.types";
+	HttpResponseError,
+	NormalizedResponse,
+} from "../FetchingStrategy";
+import { getResponseDocumentType } from "../../../../utils";
 
-export class BrowserFetchStrategy implements FetchStrategy {
-	constructor(private readonly browser: Browser) {}
+export class BrowserFetchStrategy extends FetchStrategy<Response> {
+	constructor(private readonly browser: Browser) {
+		super();
+	}
 
-	supports(url: string): boolean {
+	isPreferredStrategy(url: string): boolean {
 		return !/\.pdf(?:[?#]|$)/i.test(url);
 	}
 
-	async fetch(url: string, config: WebsiteFetcherConfig): Promise<FetchResult> {
-		const page = await this.browser.newPage();
+	async fetch(
+		url: string,
+		config: WebsiteFetcherConfig,
+	): Promise<FetchResult | undefined> {
+		let page: Page | undefined = undefined;
 
 		try {
+			page = await this.browser.newPage();
 			const response = await page.goto(url, {
 				waitUntil: "domcontentloaded",
 				timeout: config.timeout,
 			});
-
 			if (!response || !response.ok()) {
-				throw new Error(`HTTP ${response?.status()} for ${url}`);
+				throw new HttpResponseError(response?.status(), url);
 			}
 
-			await this.waitForLinkIdle(page, 750, 3000);
+			const normalizedResponse = await this.normalizeResponse(response);
+			if (!normalizedResponse) return undefined;
 
-			const contentType = await response.headerValue("content-type");
-			const buffer = Buffer.from(await page.content(), "utf-8");
+			const {
+				body: responseBody,
+				contentType,
+				documentType,
+			} = normalizedResponse;
+			const buffer =
+				documentType === "pdf"
+					? responseBody
+					: await this.getRenderedHtml(page);
 
 			if (buffer.byteLength > config.maxContentLength) {
 				throw new Error("Content exceeds maximum length");
@@ -36,11 +51,19 @@ export class BrowserFetchStrategy implements FetchStrategy {
 
 			return {
 				data: buffer,
-				contentType,
+				contentType:
+					documentType === "pdf"
+						? "application/pdf"
+						: (contentType ?? "text/html"),
 			};
 		} finally {
-			await page.close();
+			if (page) await page.close();
 		}
+	}
+
+	private async getRenderedHtml(page: Page): Promise<Buffer> {
+		await this.waitForLinkIdle(page, 750, 3000);
+		return Buffer.from(await page.content(), "utf-8");
 	}
 
 	private async waitForLinkIdle(
@@ -100,5 +123,30 @@ export class BrowserFetchStrategy implements FetchStrategy {
 			},
 			{ idleMs, maxWaitMs },
 		);
+	}
+
+	protected async normalizeResponse(
+		response: Response,
+	): Promise<NormalizedResponse | undefined> {
+		const body = Buffer.from(await response.body());
+		const contentType = await response.headerValue("content-type");
+
+		const documentType = getResponseDocumentType(contentType, body);
+		if (documentType === "unknown") return undefined;
+
+		const normalizedContentType =
+			documentType === "html" &&
+			contentType?.split(";", 1)[0].trim().toLowerCase() === "application/pdf"
+				? "text/html"
+				: (contentType ?? "text/html");
+
+		return {
+			body,
+			contentType:
+				documentType === "pdf"
+					? "application/pdf"
+					: normalizedContentType,
+			documentType,
+		};
 	}
 }

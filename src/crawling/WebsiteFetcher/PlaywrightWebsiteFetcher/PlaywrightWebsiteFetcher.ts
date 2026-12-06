@@ -11,6 +11,7 @@ import { BrowserFetchStrategy, HTTPFetchStrategy } from "../fetchingStrategies";
 import {
 	FetchResponse,
 	FetchStrategy,
+	HttpResponseError,
 } from "../fetchingStrategies/FetchingStrategy";
 
 export class PlaywrightWebsiteFetcher implements WebsiteFetcher {
@@ -62,18 +63,22 @@ export class PlaywrightWebsiteFetcher implements WebsiteFetcher {
 			let result: FetchResult | undefined;
 			for (const strategy of fetchStrategies) {
 				try {
-					const response = await strategy.fetch(url, config);
-					if (response) {
-						result = response;
-						break;
+						const response = await strategy.fetch(url, config);
+						if (response) {
+							result = response;
+							break;
+						}
+					} catch (err: unknown) {
+						errors.push(
+							err instanceof Error
+								? err
+								: new Error("An unknown error has occurred."),
+						);
+
+						if (err instanceof HttpResponseError && err.isClientError) {
+							break;
+						}
 					}
-				} catch (err: unknown) {
-					errors.push(
-						err instanceof Error
-							? err
-							: new Error("An unknown error has occurred."),
-					);
-				}
 			}
 
 			if (result) {

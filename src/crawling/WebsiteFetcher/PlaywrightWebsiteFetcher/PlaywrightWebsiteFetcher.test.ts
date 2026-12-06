@@ -164,7 +164,7 @@ describe("PlaywrightWebsiteFetcher", () => {
 	});
 
 	test("rejects an unsuccessful HTTP response", async () => {
-		const { fetcher, page } = await createFetcher({
+		const { fetcher, page, requestGet } = await createFetcher({
 			response: {
 				ok: () => false,
 				status: () => 404,
@@ -175,6 +175,7 @@ describe("PlaywrightWebsiteFetcher", () => {
 			fetcher.fetch("https://example.com/missing", config),
 		).rejects.toThrow("HTTP 404 for https://example.com/missing");
 		expect(page.close).toHaveBeenCalledOnce();
+		expect(requestGet).not.toHaveBeenCalled();
 	});
 
 	test("rejects when Playwright returns no response", async () => {

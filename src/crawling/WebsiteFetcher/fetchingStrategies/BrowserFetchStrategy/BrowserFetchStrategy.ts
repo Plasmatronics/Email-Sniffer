@@ -1,6 +1,10 @@
 import { Browser, Page, Response } from "playwright";
 import { FetchResult, WebsiteFetcherConfig } from "../../websiteFetcher.types";
-import { FetchStrategy, NormalizedResponse } from "../FetchingStrategy";
+import {
+	FetchStrategy,
+	HttpResponseError,
+	NormalizedResponse,
+} from "../FetchingStrategy";
 import { getResponseDocumentType } from "../../../../utils";
 
 export class BrowserFetchStrategy extends FetchStrategy<Response> {
@@ -25,7 +29,7 @@ export class BrowserFetchStrategy extends FetchStrategy<Response> {
 				timeout: config.timeout,
 			});
 			if (!response || !response.ok()) {
-				throw new Error(`HTTP ${response?.status()} for ${url}`);
+				throw new HttpResponseError(response?.status(), url);
 			}
 
 			const normalizedResponse = await this.normalizeResponse(response);

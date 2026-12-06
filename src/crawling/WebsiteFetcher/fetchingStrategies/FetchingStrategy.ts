@@ -4,6 +4,19 @@ import { ResponseDocumentType } from "../../../utils";
 
 export type FetchResponse = APIResponse<any> | PlaywrightResponse;
 
+export class HttpResponseError extends Error {
+	constructor(
+		readonly status: number | undefined,
+		url: string,
+	) {
+		super(`HTTP ${status ?? "undefined"} for ${url}`);
+	}
+
+	get isClientError(): boolean {
+		return !!this.status && this.status >= 400 && this.status < 500;
+	}
+}
+
 export interface NormalizedResponse {
 	body: Buffer;
 	contentType: string;

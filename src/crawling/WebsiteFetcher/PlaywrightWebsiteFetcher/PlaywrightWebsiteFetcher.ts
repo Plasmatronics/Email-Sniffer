@@ -2,13 +2,16 @@ import { chromium } from "playwright-extra";
 import StealthPlugin from "puppeteer-extra-plugin-stealth";
 import {
 	FetchResult,
-	FetchStrategy,
 	WebsiteFetcher,
 	WebsiteFetcherConfig,
 } from "../websiteFetcher.types";
 import { Browser, BrowserContext, LaunchOptions } from "playwright";
 import { logger } from "../../../infrastructure";
 import { BrowserFetchStrategy, HTTPFetchStrategy } from "../fetchingStrategies";
+import {
+	FetchResponse,
+	FetchStrategy,
+} from "../fetchingStrategies/FetchingStrategy";
 
 export class PlaywrightWebsiteFetcher implements WebsiteFetcher {
 	private readonly serviceName = "PlaywrightWebsiteFetcher";
@@ -16,12 +19,12 @@ export class PlaywrightWebsiteFetcher implements WebsiteFetcher {
 	private constructor(
 		private readonly browser: Browser,
 		private readonly context: BrowserContext,
-		private readonly fetchingStrategies: FetchStrategy[],
+		private readonly fetchingStrategies: FetchStrategy<FetchResponse>[],
 	) {}
 
 	static async createFetcher(
 		options: LaunchOptions,
-		fetchingStrategies?: FetchStrategy[],
+		fetchingStrategies?: FetchStrategy<FetchResponse>[],
 	): Promise<PlaywrightWebsiteFetcher> {
 		try {
 			chromium.use(StealthPlugin());
@@ -53,16 +56,47 @@ export class PlaywrightWebsiteFetcher implements WebsiteFetcher {
 		childLogger.debug("Fetching website");
 
 		try {
-			const fetchStrategy = this.delegateFetchingStrategy(url);
-			const result = await fetchStrategy.fetch(url, config);
-			childLogger.debug(
-				{
-					contentLength: result.data.byteLength,
-					durationMs: Math.round(Date.now() - start),
-				},
-				"Website fetched successfully",
-			);
-			return result;
+			const fetchStrategies = this.prioritizeFetchStrategies(url);
+			const errors: Error[] = [];
+
+			let result: FetchResult | undefined;
+			for (const strategy of fetchStrategies) {
+				try {
+					const response = await strategy.fetch(url, config);
+					if (response) {
+						result = response;
+						break;
+					}
+				} catch (err: unknown) {
+					errors.push(
+						err instanceof Error
+							? err
+							: new Error("An unknown error has occurred."),
+					);
+				}
+			}
+
+			if (result) {
+				if (errors.length) {
+					childLogger.debug(
+						{ errors },
+						"Errors occurred during fetching with some fetch strategies",
+					);
+				}
+
+				return result;
+			}
+
+			if (errors.length === 1) throw errors[0];
+			if (errors.length > 1) {
+				const details = errors.map((error) => error.message).join("; ");
+				throw new AggregateError(
+					errors,
+					`All fetch strategies failed: ${details}`,
+				);
+			}
+
+			throw new Error("No strategy was able to fetch contents");
 		} catch (err: unknown) {
 			childLogger.error(
 				{ err, durationMs: Date.now() - start },
@@ -72,13 +106,20 @@ export class PlaywrightWebsiteFetcher implements WebsiteFetcher {
 		}
 	}
 
-	private delegateFetchingStrategy(url: string): FetchStrategy {
-		const strategy = this.fetchingStrategies.find((candidate) =>
-			candidate.supports(url),
-		);
-		if (!strategy) throw new Error(`No fetch strategy supports ${url}`);
+	private prioritizeFetchStrategies(
+		url: string,
+	): FetchStrategy<FetchResponse>[] {
+		let supportable = false;
+		const prioritizedStrategies = this.fetchingStrategies.toSorted((a, b) => {
+			const aSupportable = a.isPreferredStrategy(url);
+			const bSupportable = b.isPreferredStrategy(url);
 
-		return strategy;
+			if (aSupportable || bSupportable) supportable = true;
+			return Number(bSupportable) - Number(aSupportable);
+		});
+
+		if (!supportable) throw new Error(`No fetch strategy supports ${url}`);
+		return prioritizedStrategies;
 	}
 
 	async close(): Promise<void> {

@@ -106,7 +106,7 @@ describe("WebSearchCollector", () => {
 			},
 		]);
 
-		expect(fetchResults).toHaveBeenCalledWith("@example.com");
+		expect(fetchResults).toHaveBeenCalledWith('"@example.com"');
 		expect(crawl).toHaveBeenCalledWith(SEARCH_URL, {
 			maxPages: 1,
 			...DEFAULT_WEBSITE_FETCHER_CONFIG,
@@ -129,7 +129,7 @@ describe("WebSearchCollector", () => {
 				topChoiceDomain,
 			});
 
-			expect(fetchResults).toHaveBeenCalledWith(`@${topChoiceDomain}`);
+			expect(fetchResults).toHaveBeenCalledWith(`"@${topChoiceDomain}"`);
 		},
 	);
 
@@ -175,7 +175,7 @@ describe("WebSearchCollector", () => {
 		).resolves.toEqual([]);
 
 		expect(warn).toHaveBeenCalled();
-		expect(fetchResults).toHaveBeenCalledWith("example.com");
+		expect(fetchResults).toHaveBeenCalledWith('"example.com"');
 	});
 
 	test("keeps successful evidence when another result fails", async () => {

@@ -35,8 +35,8 @@ describe("WebSearcher", () => {
 		await expect(searcher.fetchResults("Example Company")).resolves.toEqual([]);
 
 		expect(search.mock.calls).toEqual([
-			["Example Company filetype:pdf"],
-			["Example Company email"],
+			["Example Company contact filetype:pdf"],
+			["Example Company contact"],
 		]);
 	});
 

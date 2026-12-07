@@ -7,6 +7,7 @@ import { PatternInference } from "../../shared";
 import { EmailPatternInferrer } from "../../email-inference/EmailPatternInferrer";
 import {
 	FetchResult,
+	MAX_CONTENT_LENGTH,
 	WebsiteFetcher,
 	WebsiteFetcherConfig,
 } from "../WebsiteFetcher";
@@ -15,7 +16,6 @@ import { logger } from "../../infrastructure";
 export const MAX_ALLOWED_PAGE_ATTEMPTS = 20;
 const MAX_ALLOWED_PAGES = 10;
 const MIN_ALLOWED_PAGES = 1;
-const MAX_CONTENT_LENGTH = 10_000_000;
 const LOCALE_PATH_SEGMENT = /^[a-z]{2}(?:-[a-z]{2})?$/i;
 const LOCALE_QUERY_PARAMETERS = new Set(["lang", "locale", "language"]);
 

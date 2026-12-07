@@ -229,13 +229,13 @@ describe("WebsiteEmailCrawler", () => {
 
 		await crawler.crawl(
 			SEED_URL,
-			crawlConfig(1, { maxContentLength: 20_000_000, timeout: 500 }),
+			crawlConfig(1, { maxContentLength: 40_000_000, timeout: 500 }),
 		);
 
 		expect(fetch).toHaveBeenCalledWith(
 			SEED_URL,
 			expect.objectContaining({
-				maxContentLength: 10_000_000,
+				maxContentLength: 25_000_000,
 				timeout: 500,
 			}),
 		);

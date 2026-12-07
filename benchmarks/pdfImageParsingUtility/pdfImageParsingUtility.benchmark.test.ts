@@ -152,7 +152,6 @@ describe("PDF image parsing utility benchmark", () => {
 					`Case Result: [${companyUrl}]`,
 					`  PDFs considered: ${pdfUrls.length}`,
 					`  OCR candidate: ${ocrCandidate ? "YES" : "NO"}`,
-					`  Expected: ${entry.goldenResults.join(", ")}`,
 					`  PDF details: ${JSON.stringify(pdfResults)}`,
 					"",
 				].join("\n"),

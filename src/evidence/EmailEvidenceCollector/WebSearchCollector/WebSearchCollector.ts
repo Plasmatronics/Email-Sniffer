@@ -65,10 +65,9 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 
 		const searchResults = await this.dependencies.webSearcher.fetchResults(
 			normalizedTopChoiceDomain
-				? `@${normalizedTopChoiceDomain}`
-				: normalizedCompanyUrl,
+				? `"@${normalizedTopChoiceDomain}"`
+				: `"${normalizedCompanyUrl}"`,
 		);
-
 		const scrapingRes = await Promise.allSettled(
 			searchResults.map(async (res) => {
 				const urlToInferenceMap = await this.dependencies.websiteCrawler.crawl(

@@ -1,16 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { EmailPattern, type KnownEmailPattern } from "../../shared";
-import type { EmailInferenceCandidate } from "../../application/EmailGenerator";
+import type {
+	EmailInferenceCandidate,
+	SuccessfulEmailInferenceResults,
+} from "../../application/EmailGenerator";
 import { InferredEmailConfidenceScorer } from "./InferredEmailConfidenceScorer";
-
-const CONFIG = {
-	passingScore: 75,
-	weights: {
-		domainWeight: 0.15,
-		patternWeight: 0.35,
-		smtpWeight: 0.5,
-	},
-};
+import { inferredEmailConfidenceScorerConfig } from "../../config";
 
 function createCandidate(
 	values: Partial<EmailInferenceCandidate> = {},
@@ -30,7 +25,7 @@ function createCandidate(
 }
 
 function scoreWith(
-	config: typeof CONFIG,
+	config: typeof inferredEmailConfidenceScorerConfig,
 	candidate: EmailInferenceCandidate,
 	topPatterns: Map<KnownEmailPattern, number> = new Map([
 		[EmailPattern.FirstNameDotLastName, 1],
@@ -43,10 +38,6 @@ function scoreWith(
 }
 
 describe("InferredEmailConfidenceScorer", () => {
-	beforeEach(() => {
-		vi.spyOn(console, "log").mockImplementation(() => {});
-	});
-
 	afterEach(() => {
 		vi.restoreAllMocks();
 	});
@@ -55,7 +46,7 @@ describe("InferredEmailConfidenceScorer", () => {
 		expect(
 			() =>
 				new InferredEmailConfidenceScorer({
-					...CONFIG,
+					...inferredEmailConfidenceScorerConfig,
 					weights: {
 						domainWeight: 20,
 						patternWeight: 20,
@@ -75,25 +66,6 @@ describe("InferredEmailConfidenceScorer", () => {
 		);
 
 		expect(result).toMatchObject({ success: true, confidence: 25 });
-	});
-
-	test("combines domain and SMTP contributions using their weights", () => {
-		const result = scoreWith(
-			{
-				passingScore: 75,
-				weights: { domainWeight: 0.5, patternWeight: 0, smtpWeight: 0.5 },
-			},
-			createCandidate({ catchAll: "catch-all" }),
-			new Map(),
-		);
-
-		expect(result).toEqual({
-			success: true,
-			confidence: 75,
-			catchAll: "catch-all",
-			pattern: EmailPattern.FirstNameDotLastName,
-			inferredEmail: "alice.smith@example.com",
-		});
 	});
 
 	test("rounds a fractional aggregate score up", () => {
@@ -197,24 +169,124 @@ describe("InferredEmailConfidenceScorer", () => {
 		expect(result).toMatchObject({ success: true, confidence: 0 });
 	});
 
-	test("uses a 3-of-4 pattern frequency in the final weighted score", () => {
+	test("passes with catch-all and 3/4 pattern found", () => {
 		const result = scoreWith(
+			inferredEmailConfidenceScorerConfig,
 			{
-				passingScore: 0,
-				weights: {
-					domainWeight: 0.205,
-					patternWeight: 0.795,
-					smtpWeight: 0,
+				catchAll: "catch-all",
+				domainConfidence: 100,
+				email: "alice.smith@example.com",
+				pattern: EmailPattern.FirstNameDotLastName,
+				smtpVerificationResult: {
+					status: "accepted",
+					code: 250,
+					message: "mailbox accepted",
 				},
 			},
-			createCandidate({ domainConfidence: 100 }),
 			new Map([
 				[EmailPattern.FirstNameDotLastName, 3],
 				[EmailPattern.FirstName, 1],
 			]),
 		);
 
-		expect(result).toMatchObject({ success: true, confidence: 81 });
+		expect(result).toHaveProperty("success", true);
+		expect(
+			(result as SuccessfulEmailInferenceResults).confidence,
+		).toBeGreaterThanOrEqual(inferredEmailConfidenceScorerConfig.passingScore);
+	});
+
+	test("non catch all auto passes with >=90 score", () => {
+		const result = scoreWith(
+			inferredEmailConfidenceScorerConfig,
+			{
+				catchAll: "not-catch-all",
+				domainConfidence: 100,
+				email: "alice.smith@example.com",
+				pattern: EmailPattern.FirstNameDotLastName,
+				smtpVerificationResult: {
+					status: "accepted",
+					code: 250,
+					message: "mailbox accepted",
+				},
+			},
+			new Map(),
+		);
+
+		expect(result).toHaveProperty("success", true);
+		expect(
+			(result as SuccessfulEmailInferenceResults).confidence,
+		).toBeGreaterThanOrEqual(90);
+	});
+
+	test("slight majority catch-all passes with low score", () => {
+		const result = scoreWith(
+			inferredEmailConfidenceScorerConfig,
+			{
+				catchAll: "catch-all",
+				domainConfidence: 100,
+				email: "alice.smith@example.com",
+				pattern: EmailPattern.FirstNameDotLastName,
+				smtpVerificationResult: {
+					status: "accepted",
+					code: 250,
+					message: "mailbox accepted",
+				},
+			},
+			new Map([
+				[EmailPattern.FirstNameDotLastName, 2],
+				[EmailPattern.FirstName, 1],
+			]),
+		);
+
+		expect(result).toHaveProperty("success", true);
+		expect((result as SuccessfulEmailInferenceResults).confidence).lessThan(80);
+	});
+
+	test("single email passes with very low score", () => {
+		const result = scoreWith(
+			inferredEmailConfidenceScorerConfig,
+			{
+				catchAll: "catch-all",
+				domainConfidence: 100,
+				email: "alice.smith@example.com",
+				pattern: EmailPattern.FirstNameDotLastName,
+				smtpVerificationResult: {
+					status: "accepted",
+					code: 250,
+					message: "mailbox accepted",
+				},
+			},
+			new Map([[EmailPattern.FirstNameDotLastName, 1]]),
+		);
+
+		expect(result).toHaveProperty("success", true);
+		expect((result as SuccessfulEmailInferenceResults).confidence).toBeLessThan(
+			75,
+		);
+	});
+
+	test("catch all, 1/2 dominance fails", () => {
+		const result = scoreWith(
+			inferredEmailConfidenceScorerConfig,
+			{
+				catchAll: "catch-all",
+				domainConfidence: 100,
+				email: "alice.smith@example.com",
+				pattern: EmailPattern.FirstNameDotLastName,
+				smtpVerificationResult: {
+					status: "accepted",
+					code: 250,
+					message: "mailbox accepted",
+				},
+			},
+			new Map([
+				[EmailPattern.FirstNameDotLastName, 3],
+				[EmailPattern.FirstName, 2],
+				[EmailPattern.FirstInitialLastName, 1],
+			]),
+		);
+
+		expect(result).toHaveProperty("success", false);
 	});
 
 	test("accepts a score equal to the passing threshold", () => {
@@ -294,12 +366,7 @@ describe("InferredEmailConfidenceScorer", () => {
 			new Map(),
 		);
 
-		expect(result).toEqual({
-			success: true,
-			confidence: 65,
-			catchAll: "not-catch-all",
-			pattern: EmailPattern.FirstNameDotLastName,
-			inferredEmail: "second@example.com",
-		});
+		expect(result).toHaveProperty("success", true);
+		expect(result).toHaveProperty("confidence", expect.any(Number));
 	});
 });

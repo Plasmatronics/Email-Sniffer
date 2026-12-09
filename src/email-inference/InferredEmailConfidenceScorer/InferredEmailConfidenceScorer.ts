@@ -19,6 +19,8 @@ export interface InferredEmailConfidenceScorerConfig {
 const MAX_SCORE = 100;
 const MIN_SCORE = 0;
 const DOMAIN_CONFIDENCE_EXPONENT = 2;
+const PATTERN_CONFIDENCE_EXPONENT = 1.2;
+const ASYMPTOTIC_SAMPLE_SIZE_FACTOR = 0.65;
 
 export class InferredEmailConfidenceScorer {
 	private readonly serviceName = "InferredEmailConfidenceScorer";
@@ -104,7 +106,13 @@ export class InferredEmailConfidenceScorer {
 		if (totalPatternCount <= 0) return 0;
 
 		const patternCount = patternMap.get(pattern) ?? 0;
-		return this.clampScore(patternCount / totalPatternCount) * MAX_SCORE;
+		const proportion = patternCount / totalPatternCount;
+
+		const dominance = proportion ** PATTERN_CONFIDENCE_EXPONENT;
+		const evidenceStrength =
+			totalPatternCount / (totalPatternCount + ASYMPTOTIC_SAMPLE_SIZE_FACTOR);
+
+		return this.clampScore(dominance * evidenceStrength) * MAX_SCORE;
 	}
 
 	private calculateSMTPContribution(

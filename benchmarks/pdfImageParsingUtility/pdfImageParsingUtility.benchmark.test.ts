@@ -6,7 +6,7 @@ import {
 	EmailExtractor,
 	PDFParserStrategy,
 	PlaywrightWebsiteFetcher,
-	SerperClient,
+	SerpClient,
 	TextChunker,
 	WebSearcher,
 } from "../../src";
@@ -53,10 +53,10 @@ describe("PDF image parsing utility benchmark", () => {
 		try {
 			hydrateCheckpointMap(checkpointMap, checkpointPath);
 			const { apiKey } = loadEnv();
-			if (!apiKey) throw new Error("SERPER_API_KEY is required");
+			if (!apiKey) throw new Error("SERP_API_KEY is required");
 
 			fetcher = await PlaywrightWebsiteFetcher.createFetcher({});
-			webSearcher = new WebSearcher(new SerperClient(apiKey), {
+			webSearcher = new WebSearcher(new SerpClient(apiKey), {
 				queryAddons: ["contact filetype:pdf"],
 			});
 			log(

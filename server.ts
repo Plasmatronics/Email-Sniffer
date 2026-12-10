@@ -18,7 +18,7 @@ import {
 	SMTPVerifier,
 	TextChunker,
 	WebsiteEmailCrawler,
-	SerperClient,
+	SerpClient,
 	SnifferIntegration,
 	EmailPatternInferrer,
 	WebSearcher,
@@ -44,7 +44,7 @@ try {
 	process.exit(1);
 }
 
-const webSearcher = new WebSearcher(new SerperClient(apiKey), {
+const webSearcher = new WebSearcher(new SerpClient(apiKey), {
 	queryAddons: webSearcherQueryAddons,
 });
 const websiteCrawler = new WebsiteEmailCrawler(
@@ -115,7 +115,7 @@ app.post("/email-inferences", async (req, res) => {
 	}
 });
 
-const vitalIntegrations: SnifferIntegration[] = [new SerperClient(apiKey)];
+const vitalIntegrations: SnifferIntegration[] = [new SerpClient(apiKey)];
 app.get("/health", async (_req, res) => {
 	const healthChecks = await Promise.all(
 		vitalIntegrations.map((integration) => integration.healthCheck()),

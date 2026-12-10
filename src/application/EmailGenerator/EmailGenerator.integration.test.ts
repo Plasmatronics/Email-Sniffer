@@ -3,6 +3,7 @@ import {
 	companyWebsiteCollectionConfig,
 	emailGeneratorConfig,
 	inferredEmailConfidenceScorerConfig,
+	webSearcherConfig,
 	webSearcherQueryAddons,
 } from "../../config";
 import { DomainConfidenceScorer } from "../../domain/DomainConfidenceScorer";
@@ -13,7 +14,7 @@ import {
 	CompanyWebsiteCollector,
 	WebSearchCollector,
 } from "../../evidence/EmailEvidenceCollector";
-import { SerperClient } from "../../integrations";
+import { SerpClient } from "../../integrations";
 import { DocumentClamper } from "../../processing/DocumentClamper";
 import { EmailExtractor } from "../../processing/EmailExtractor";
 import { TextChunker } from "../../processing/TextChunker";
@@ -27,7 +28,7 @@ import { EmailGenerator } from "./EmailGenerator";
 
 const fromMailbox = process.env.FROM_MAILBOX;
 const ehloHostName = process.env.SMTP_EHLO_HOSTNAME;
-const apiKey = process.env.SERPER_API_KEY;
+const apiKey = process.env.SERP_API_KEY;
 const smokeTestUrl = process.env.SMOKE_TEST_URL;
 const smokeTestFirstName = process.env.SMOKE_TEST_FIRST_NAME;
 const smokeTestLastName = process.env.SMOKE_TEST_LAST_NAME;
@@ -60,7 +61,7 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 		);
 		const domainConfidenceScorer = new DomainConfidenceScorer();
 		const mxRecordRetriever = new MXRecordRetriever();
-		const webSearcher = new WebSearcher(new SerperClient(apiKey!), {
+		const webSearcher = new WebSearcher(new SerpClient(apiKey!), {
 			queryAddons: webSearcherQueryAddons,
 		});
 
@@ -73,11 +74,14 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 					},
 					companyWebsiteCollectionConfig,
 				),
-				webSearchEmailEvidenceCollector: new WebSearchCollector({
-					websiteCrawler,
-					domainConfidenceScorer,
-					webSearcher,
-				}),
+				webSearchEmailEvidenceCollector: new WebSearchCollector(
+					{
+						websiteCrawler,
+						domainConfidenceScorer,
+						webSearcher,
+					},
+					webSearcherConfig,
+				),
 				smtpVerifier: new SMTPVerifier(fromMailbox!, ehloHostName!),
 				domainResultAndPatternAggregator: new DomainResultAndPatternAggregator(
 					mxRecordRetriever,

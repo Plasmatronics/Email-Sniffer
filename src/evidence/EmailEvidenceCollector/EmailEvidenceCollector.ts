@@ -1,13 +1,9 @@
-import { EmailPattern, PatternInference } from "../../shared";
+import { PatternInference } from "../../shared";
 
-export abstract class EmailEvidenceCollector<
-	Input,
-	Dependencies,
-	Config = undefined,
-> {
+export abstract class EmailEvidenceCollector<Input, Dependencies, Config> {
 	constructor(
 		protected dependencies: Dependencies,
-		protected config?: Config,
+		protected config: Config,
 	) {}
 
 	abstract collect(input: Input): Promise<EmailEvidence[]>;

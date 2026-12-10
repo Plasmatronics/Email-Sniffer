@@ -3,9 +3,8 @@ import { PlaywrightWebsiteFetcher } from "./PlaywrightWebsiteFetcher";
 import { DEFAULT_WEBSITE_FETCHER_CONFIG } from "../index";
 import { logger } from "../../../infrastructure";
 
-const url = process.env.SMOKE_TEST_FETCH_URL ?? "";
-if (!url)
-	logger.warn("Tests skipped because SMOKE_TEST_FETCH_URL is not provided.");
+const url = process.env.SMOKE_TEST_URL ?? "";
+if (!url) logger.warn("Tests skipped because SMOKE_TEST_URL is not provided.");
 
 describe.skipIf(!url)("PlaywrightWebsiteFetcher smoke tests", () => {
 	test("fetches a live website and reports HTTP errors", async () => {

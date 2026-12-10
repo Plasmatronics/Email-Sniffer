@@ -18,8 +18,8 @@ import type { WebsiteFetcher } from "../../crawling/WebsiteFetcher";
 import { validateEmail } from "../../utils";
 import { EmailGenerator } from "./EmailGenerator";
 import { WebSearcher } from "../../search/WebSearcher";
-import { SerperClient } from "../../integrations";
-import { webSearcherQueryAddons } from "../../config";
+import { SerpClient } from "../../integrations";
+import { webSearcherConfig, webSearcherQueryAddons } from "../../config";
 
 const COMPANY_URL = "https://example.com";
 const INFERRED_EMAIL_SCORER_CONFIG = {
@@ -45,7 +45,7 @@ function createGenerator() {
 		"test.example",
 	);
 	const webSearcher = new WebSearcher(
-		new SerperClient(process.env.SERPER_API_KEY!),
+		new SerpClient(process.env.SERP_API_KEY!),
 		{ queryAddons: webSearcherQueryAddons },
 	);
 	vi.spyOn(webSearcher, "fetchResults").mockResolvedValue([]);
@@ -56,11 +56,14 @@ function createGenerator() {
 		},
 		{ numPagesToCrawl: 20 },
 	);
-	const webSearchEmailEvidenceCollector = new WebSearchCollector({
-		websiteCrawler: websiteEmailCrawler,
-		domainConfidenceScorer,
-		webSearcher,
-	});
+	const webSearchEmailEvidenceCollector = new WebSearchCollector(
+		{
+			websiteCrawler: websiteEmailCrawler,
+			domainConfidenceScorer,
+			webSearcher,
+		},
+		webSearcherConfig,
+	);
 	const domainResultAndPatternAggregator = new DomainResultAndPatternAggregator(
 		mxRecordRetriever,
 	);
@@ -85,7 +88,7 @@ function createGenerator() {
 			: {
 					success: false,
 					reason: "SMTP verification did not accept the candidate",
-			},
+				},
 	);
 
 	const verify = vi
@@ -328,9 +331,7 @@ describe("EmailGenerator", () => {
 		});
 		expect(
 			inferredEmailConfidenceScorer.scoreSingleCandidate,
-		).toHaveBeenCalledTimes(
-			2,
-		);
+		).toHaveBeenCalledTimes(2);
 	});
 
 	test("returns the accepted candidate generated from a crawled pattern", async () => {

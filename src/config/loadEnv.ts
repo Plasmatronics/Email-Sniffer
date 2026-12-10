@@ -21,7 +21,7 @@ export function loadEnv(): Readonly<EnvConfig> {
 		FROM_MAILBOX: fromEmail,
 		SMTP_EHLO_HOSTNAME: ehloHostName,
 		SERVER_PORT: serverPort,
-		SERPER_API_KEY: apiKey,
+		SERP_API_KEY: apiKey,
 		LOG_LEVEL: logLevel,
 		NODE_ENV: nodeEnv,
 		SMOKE_TEST_EMAIL: smokeTestEmail,
@@ -38,7 +38,7 @@ export function loadEnv(): Readonly<EnvConfig> {
 	if (!serverPort)
 		throw new Error("Missing configuration variable for SERVER_PORT");
 	if (!apiKey)
-		throw new Error("Missing configuration variable for SERPER_API_KEY");
+		throw new Error("Missing configuration variable for SERP_API_KEY");
 	if (!nodeEnv) throw new Error("Missing configuration variable for NODE_ENV");
 
 	const serverPortNumber = Number(serverPort);

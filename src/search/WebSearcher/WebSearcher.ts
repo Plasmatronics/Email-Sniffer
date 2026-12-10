@@ -18,7 +18,10 @@ export class WebSearcher {
 		return this.config.queryAddons.map((addOn) => `${baseQuery} ${addOn}`);
 	}
 
-	public async fetchResults(baseQuery: string): Promise<WebSearchResult[]> {
+	public async fetchResults(
+		baseQuery: string,
+		numPages: number,
+	): Promise<WebSearchResult[]> {
 		const startTime = Date.now();
 		const childLogger = logger.child({
 			serviceName: this.serviceName,
@@ -30,7 +33,9 @@ export class WebSearcher {
 
 			const queries = this.createSearchQueries(baseQuery);
 			const searchResults = await Promise.allSettled(
-				queries.map((query) => this.webSearchClient.search(query)),
+				queries.map((query) =>
+					this.webSearchClient.search(query, { numPages }),
+				),
 			);
 
 			const successfulSearchResults = searchResults.flatMap((result) =>

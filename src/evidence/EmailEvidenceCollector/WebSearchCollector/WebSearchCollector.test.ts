@@ -22,6 +22,7 @@ import { webSearcherQueryAddons } from "../../../config";
 
 const COMPANY_URL = "https://example.com";
 const SEARCH_URL = "https://example.com/report.pdf";
+const SECOND_SEARCH_URL = "https://example.com/contact.pdf";
 
 const searchResult: WebSearchResult = {
 	title: "Example report",
@@ -29,7 +30,7 @@ const searchResult: WebSearchResult = {
 	position: 1,
 };
 
-function createCollector() {
+function createCollector(numPagesToSearch = 1) {
 	const webSearchClient: WebSearchClient = { search: vi.fn() };
 	const webSearcher = new WebSearcher(webSearchClient, {
 		queryAddons: webSearcherQueryAddons,
@@ -47,11 +48,14 @@ function createCollector() {
 	const validateDomain = vi.spyOn(domainConfidenceScorer, "validateDomain");
 
 	return {
-		collector: new WebSearchCollector({
-			webSearcher,
-			websiteCrawler,
-			domainConfidenceScorer,
-		}),
+		collector: new WebSearchCollector(
+			{
+				webSearcher,
+				websiteCrawler,
+				domainConfidenceScorer,
+			},
+			{ numPagesToSearch },
+		),
 
 		fetchResults,
 		crawl,
@@ -106,7 +110,7 @@ describe("WebSearchCollector", () => {
 			},
 		]);
 
-		expect(fetchResults).toHaveBeenCalledWith('"@example.com"');
+		expect(fetchResults).toHaveBeenCalledWith('"@example.com"', 1);
 		expect(crawl).toHaveBeenCalledWith(SEARCH_URL, {
 			maxPages: 1,
 			...DEFAULT_WEBSITE_FETCHER_CONFIG,
@@ -116,6 +120,47 @@ describe("WebSearchCollector", () => {
 			"example.com",
 			"example.com",
 		);
+	});
+
+	test("passes multiple pages to search and collects evidence from all results", async () => {
+		const { collector, fetchResults, crawl, validateDomain } =
+			createCollector(3);
+		const secondSearchResult = {
+			...searchResult,
+			link: SECOND_SEARCH_URL,
+			position: 2,
+		};
+		fetchResults.mockResolvedValue([searchResult, secondSearchResult]);
+		crawl
+			.mockResolvedValueOnce({ [SEARCH_URL]: passingInference() })
+			.mockResolvedValueOnce({
+				[SECOND_SEARCH_URL]: passingInference("bob@example.com"),
+			});
+		validateDomain.mockReturnValue(passValidation("example.com"));
+
+		await expect(
+			collector.collect({
+				companyUrl: COMPANY_URL,
+				topChoiceDomain: "example.com",
+			}),
+		).resolves.toEqual([
+			{
+				email: "alice@example.com",
+				pattern: EmailPattern.FirstName,
+				source: SEARCH_URL,
+				domainConfidence: 100,
+				patternEligible: true,
+			},
+			{
+				email: "bob@example.com",
+				pattern: EmailPattern.FirstName,
+				source: SECOND_SEARCH_URL,
+				domainConfidence: 100,
+				patternEligible: true,
+			},
+		]);
+
+		expect(fetchResults).toHaveBeenCalledWith('"@example.com"', 3);
 	});
 
 	test.each(["example.com", "example.io", "example.co.uk"])(
@@ -129,7 +174,7 @@ describe("WebSearchCollector", () => {
 				topChoiceDomain,
 			});
 
-			expect(fetchResults).toHaveBeenCalledWith(`"@${topChoiceDomain}"`);
+			expect(fetchResults).toHaveBeenCalledWith(`"@${topChoiceDomain}"`, 1);
 		},
 	);
 
@@ -175,7 +220,7 @@ describe("WebSearchCollector", () => {
 		).resolves.toEqual([]);
 
 		expect(warn).toHaveBeenCalled();
-		expect(fetchResults).toHaveBeenCalledWith('"example.com"');
+		expect(fetchResults).toHaveBeenCalledWith('"example.com"', 1);
 	});
 
 	test("keeps successful evidence when another result fails", async () => {

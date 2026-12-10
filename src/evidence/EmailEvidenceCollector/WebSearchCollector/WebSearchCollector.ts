@@ -16,6 +16,9 @@ export interface WebSearchCollectionInput {
 	companyUrl: string;
 	topChoiceDomain?: string;
 }
+export interface WebSearchCollectionConfig {
+	numPagesToSearch: number;
+}
 
 export interface WebSearchCollectionDependencies {
 	websiteCrawler: WebsiteEmailCrawler;
@@ -25,12 +28,16 @@ export interface WebSearchCollectionDependencies {
 
 export class WebSearchCollector extends EmailEvidenceCollector<
 	WebSearchCollectionInput,
-	WebSearchCollectionDependencies
+	WebSearchCollectionDependencies,
+	WebSearchCollectionConfig
 > {
 	private readonly serviceName = "WebSearchCollector";
 
-	constructor(dependencies: WebSearchCollectionDependencies) {
-		super(dependencies);
+	constructor(
+		protected readonly dependencies: WebSearchCollectionDependencies,
+		protected readonly config: WebSearchCollectionConfig,
+	) {
+		super(dependencies, config);
 	}
 
 	async collect(input: WebSearchCollectionInput): Promise<EmailEvidence[]> {
@@ -67,6 +74,7 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 			normalizedTopChoiceDomain
 				? `"@${normalizedTopChoiceDomain}"`
 				: `"${normalizedCompanyUrl}"`,
+			this.config.numPagesToSearch,
 		);
 		const scrapingRes = await Promise.allSettled(
 			searchResults.map(async (res) => {

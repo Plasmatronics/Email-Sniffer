@@ -12,7 +12,7 @@ describe("WebSearcher integration", () => {
 			queryAddons: webSearcherQueryAddons,
 		});
 
-		const results = await searcher.fetchResults("Obama Foundation");
+		const results = await searcher.fetchResults("Obama Foundation", 1);
 
 		expect(results.length).toBeGreaterThan(0);
 	});

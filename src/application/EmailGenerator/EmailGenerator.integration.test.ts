@@ -3,6 +3,7 @@ import {
 	companyWebsiteCollectionConfig,
 	emailGeneratorConfig,
 	inferredEmailConfidenceScorerConfig,
+	webSearcherConfig,
 	webSearcherQueryAddons,
 } from "../../config";
 import { DomainConfidenceScorer } from "../../domain/DomainConfidenceScorer";
@@ -73,11 +74,14 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 					},
 					companyWebsiteCollectionConfig,
 				),
-				webSearchEmailEvidenceCollector: new WebSearchCollector({
-					websiteCrawler,
-					domainConfidenceScorer,
-					webSearcher,
-				}),
+				webSearchEmailEvidenceCollector: new WebSearchCollector(
+					{
+						websiteCrawler,
+						domainConfidenceScorer,
+						webSearcher,
+					},
+					webSearcherConfig,
+				),
 				smtpVerifier: new SMTPVerifier(fromMailbox!, ehloHostName!),
 				domainResultAndPatternAggregator: new DomainResultAndPatternAggregator(
 					mxRecordRetriever,

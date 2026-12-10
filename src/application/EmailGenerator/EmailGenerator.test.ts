@@ -19,7 +19,7 @@ import { validateEmail } from "../../utils";
 import { EmailGenerator } from "./EmailGenerator";
 import { WebSearcher } from "../../search/WebSearcher";
 import { SerpClient } from "../../integrations";
-import { webSearcherQueryAddons } from "../../config";
+import { webSearcherConfig, webSearcherQueryAddons } from "../../config";
 
 const COMPANY_URL = "https://example.com";
 const INFERRED_EMAIL_SCORER_CONFIG = {
@@ -56,11 +56,14 @@ function createGenerator() {
 		},
 		{ numPagesToCrawl: 20 },
 	);
-	const webSearchEmailEvidenceCollector = new WebSearchCollector({
-		websiteCrawler: websiteEmailCrawler,
-		domainConfidenceScorer,
-		webSearcher,
-	});
+	const webSearchEmailEvidenceCollector = new WebSearchCollector(
+		{
+			websiteCrawler: websiteEmailCrawler,
+			domainConfidenceScorer,
+			webSearcher,
+		},
+		webSearcherConfig,
+	);
 	const domainResultAndPatternAggregator = new DomainResultAndPatternAggregator(
 		mxRecordRetriever,
 	);

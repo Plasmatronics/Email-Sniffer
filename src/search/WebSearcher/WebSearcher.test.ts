@@ -32,11 +32,28 @@ describe("WebSearcher", () => {
 			{ queryAddons: webSearcherQueryAddons },
 		);
 
-		await expect(searcher.fetchResults("Example Company")).resolves.toEqual([]);
+		await expect(searcher.fetchResults("Example Company", 1)).resolves.toEqual(
+			[],
+		);
 
 		expect(search.mock.calls).toEqual([
-			["Example Company contact filetype:pdf"],
-			["Example Company contact"],
+			["Example Company contact filetype:pdf", { numPages: 1 }],
+			["Example Company contact", { numPages: 1 }],
+		]);
+	});
+
+	test("passes a multi-page request to every search strategy", async () => {
+		search.mockResolvedValue([]);
+		const searcher = new WebSearcher(
+			{ search },
+			{ queryAddons: webSearcherQueryAddons },
+		);
+
+		await searcher.fetchResults("Example Company", 3);
+
+		expect(search.mock.calls).toEqual([
+			["Example Company contact filetype:pdf", { numPages: 3 }],
+			["Example Company contact", { numPages: 3 }],
 		]);
 	});
 
@@ -49,7 +66,7 @@ describe("WebSearcher", () => {
 			{ queryAddons: webSearcherQueryAddons },
 		);
 
-		await expect(searcher.fetchResults("Example Company")).resolves.toEqual([
+		await expect(searcher.fetchResults("Example Company", 1)).resolves.toEqual([
 			pdfResult,
 			contactResult,
 		]);
@@ -66,7 +83,7 @@ describe("WebSearcher", () => {
 			{ queryAddons: webSearcherQueryAddons },
 		);
 
-		await expect(searcher.fetchResults("Example Company")).resolves.toEqual([
+		await expect(searcher.fetchResults("Example Company", 1)).resolves.toEqual([
 			contactResult,
 		]);
 		expect(warn).toHaveBeenCalledWith(
@@ -83,7 +100,9 @@ describe("WebSearcher", () => {
 			{ queryAddons: webSearcherQueryAddons },
 		);
 
-		await expect(searcher.fetchResults("Example Company")).resolves.toEqual([]);
+		await expect(searcher.fetchResults("Example Company", 1)).resolves.toEqual(
+			[],
+		);
 	});
 
 	test("returns no results when successful queries return no results", async () => {
@@ -94,6 +113,8 @@ describe("WebSearcher", () => {
 			{ queryAddons: webSearcherQueryAddons },
 		);
 
-		await expect(searcher.fetchResults("Example Company")).resolves.toEqual([]);
+		await expect(searcher.fetchResults("Example Company", 1)).resolves.toEqual(
+			[],
+		);
 	});
 });

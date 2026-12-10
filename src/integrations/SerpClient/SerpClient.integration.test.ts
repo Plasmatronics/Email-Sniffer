@@ -9,7 +9,7 @@ describe("SerpClient integration", () => {
 		const client = new SerpClient(apiKey);
 
 		expect(
-			(await client.search("@wonder.com filetype:pdf")).length,
+			(await client.search("@wonder.com filetype:pdf", { numPages: 1 })).length,
 		).toBeGreaterThan(0);
 	});
 }, 50000);

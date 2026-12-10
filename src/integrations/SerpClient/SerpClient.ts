@@ -1,5 +1,5 @@
 import axios from "axios";
-import { SerperResponseSchema } from "./serperSchemas";
+import { SerpResponseSchema } from "./serpSchemas";
 import { HealthCheck, SnifferIntegration, WebSearchResult } from "../../types";
 import { logger } from "../../infrastructure";
 import { getJson } from "serpapi";
@@ -8,8 +8,8 @@ export interface WebSearchClient {
 	search(query: string): Promise<WebSearchResult[]>;
 }
 
-export class SerperClient implements WebSearchClient, SnifferIntegration {
-	private readonly serviceName = "SerperClient";
+export class SerpClient implements WebSearchClient, SnifferIntegration {
+	private readonly serviceName = "SerpClient";
 
 	constructor(private readonly apiKey: string) {}
 
@@ -28,9 +28,7 @@ export class SerperClient implements WebSearchClient, SnifferIntegration {
 				location: "United States",
 			});
 
-			const organicResults = SerperResponseSchema.parse(
-				response.organic_results,
-			);
+			const organicResults = SerpResponseSchema.parse(response.organic_results);
 
 			childLogger.info(
 				{ results: organicResults.length, durationMs: Date.now() - startTime },

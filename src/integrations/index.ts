@@ -1,1 +1,1 @@
-export * from "./SerperClient";
+export * from "./SerpClient";

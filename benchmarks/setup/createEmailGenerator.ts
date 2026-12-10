@@ -12,7 +12,7 @@ import {
 	PDFParserStrategy,
 	WebSearchCollector,
 	PlaywrightWebsiteFetcher,
-	SerperClient,
+	SerpClient,
 	SMTPVerifier,
 	TextChunker,
 	WebSearcher,
@@ -41,7 +41,7 @@ export function createEmailGenerator(
 	);
 	const mxRecordRetriever = new MXRecordRetriever();
 	const domainConfidenceScorer = new DomainConfidenceScorer();
-	const webSearcher = new WebSearcher(new SerperClient(apiKey!), {
+	const webSearcher = new WebSearcher(new SerpClient(apiKey!), {
 		queryAddons: configurables.webSearcherQueryAddons ?? webSearcherQueryAddons,
 	});
 

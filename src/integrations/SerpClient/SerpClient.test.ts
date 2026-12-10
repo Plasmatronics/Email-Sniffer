@@ -1,7 +1,7 @@
 import axios, { type AxiosResponse } from "axios";
 import { getJson } from "serpapi";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { SerperClient } from "./SerperClient";
+import { SerpClient } from "./SerpClient";
 
 vi.mock("serpapi", () => ({
 	getJson: vi.fn(),
@@ -18,7 +18,7 @@ const apiResponse = {
 	],
 };
 
-describe("SerperClient", () => {
+describe("SerpClient", () => {
 	const search = vi.mocked(getJson);
 	const head = vi.spyOn(axios, "head");
 
@@ -30,7 +30,7 @@ describe("SerperClient", () => {
 	});
 
 	test("sends the query and API key to SerpApi", async () => {
-		const client = new SerperClient("test-api-key");
+		const client = new SerpClient("test-api-key");
 
 		await client.search("OpenAI");
 
@@ -43,7 +43,7 @@ describe("SerperClient", () => {
 	});
 
 	test("returns validated organic search results", async () => {
-		const client = new SerperClient("test-api-key");
+		const client = new SerpClient("test-api-key");
 
 		await expect(client.search("Wonder")).resolves.toEqual(
 			apiResponse.organic_results,
@@ -54,7 +54,7 @@ describe("SerperClient", () => {
 		search.mockResolvedValue({
 			organic_results: [{ link: "https://wonder.com/", position: 1 }],
 		});
-		const client = new SerperClient("test-api-key");
+		const client = new SerpClient("test-api-key");
 
 		await expect(client.search("Wonder")).rejects.toThrow(
 			"An error has occurred during web search",
@@ -63,7 +63,7 @@ describe("SerperClient", () => {
 
 	test("reports HTTP failures", async () => {
 		search.mockRejectedValue(new Error("request failed"));
-		const client = new SerperClient("test-api-key");
+		const client = new SerpClient("test-api-key");
 
 		await expect(client.search("Wonder")).rejects.toThrow(
 			"An error has occurred during web search: request failed",
@@ -71,11 +71,11 @@ describe("SerperClient", () => {
 	});
 
 	test("reports a healthy connectivity check", async () => {
-		const client = new SerperClient("test-api-key");
+		const client = new SerpClient("test-api-key");
 
 		await expect(client.healthCheck()).resolves.toMatchObject({
 			isHealthy: true,
-			service: "SerperClient",
+			service: "SerpClient",
 		});
 		expect(head).toHaveBeenCalledWith(
 			"https://connectivitycheck.gstatic.com/generate_204",
@@ -85,24 +85,24 @@ describe("SerperClient", () => {
 
 	test("reports an unhealthy connectivity check when the request fails", async () => {
 		head.mockRejectedValue(new Error("request failed"));
-		const client = new SerperClient("test-api-key");
+		const client = new SerpClient("test-api-key");
 
 		await expect(client.healthCheck()).resolves.toMatchObject({
 			isHealthy: false,
-			service: "SerperClient",
+			service: "SerpClient",
 			message:
-				"An error occurred while health testing SerperClient: request failed",
+				"An error occurred while health testing SerpClient: request failed",
 		});
 	});
 
 	test("reports an unhealthy connectivity check for an unexpected status", async () => {
 		head.mockResolvedValue({ status: 200 });
-		const client = new SerperClient("test-api-key");
+		const client = new SerpClient("test-api-key");
 
 		await expect(client.healthCheck()).resolves.toMatchObject({
 			isHealthy: false,
 			message:
-				"An error occurred while health testing SerperClient: Unexpected connectivity response: 200",
+				"An error occurred while health testing SerpClient: Unexpected connectivity response: 200",
 		});
 	});
 });

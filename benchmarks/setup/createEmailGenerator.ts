@@ -24,6 +24,7 @@ import {
 	emailGeneratorConfig,
 	inferredEmailConfidenceScorerConfig,
 	loadEnv,
+	webSearcherConfig,
 	webSearcherQueryAddons,
 } from "../../src/config";
 
@@ -55,11 +56,14 @@ export function createEmailGenerator(
 				configurables.companyWebsiteCollectionConfig ??
 					companyWebsiteCollectionConfig,
 			),
-			webSearchEmailEvidenceCollector: new WebSearchCollector({
-				websiteCrawler: websiteEmailCrawler,
-				domainConfidenceScorer,
-				webSearcher,
-			}),
+			webSearchEmailEvidenceCollector: new WebSearchCollector(
+				{
+					websiteCrawler: websiteEmailCrawler,
+					domainConfidenceScorer,
+					webSearcher,
+				},
+				configurables.webSearcherConfig ?? webSearcherConfig,
+			),
 			domainResultAndPatternAggregator: new DomainResultAndPatternAggregator(
 				mxRecordRetriever,
 			),

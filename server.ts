@@ -3,6 +3,7 @@ import {
 	emailGeneratorConfig,
 	inferredEmailConfidenceScorerConfig,
 	loadEnv,
+	webSearcherConfig,
 	webSearcherQueryAddons,
 } from "./src/config";
 import express from "express";
@@ -58,11 +59,14 @@ const mxRecordRetriever = new MXRecordRetriever();
 
 const emailGenerator = new EmailGenerator(
 	{
-		webSearchEmailEvidenceCollector: new WebSearchCollector({
-			webSearcher,
-			websiteCrawler,
-			domainConfidenceScorer,
-		}),
+		webSearchEmailEvidenceCollector: new WebSearchCollector(
+			{
+				webSearcher,
+				websiteCrawler,
+				domainConfidenceScorer,
+			},
+			webSearcherConfig,
+		),
 		companyWebsiteEmailEvidenceCollector: new CompanyWebsiteCollector(
 			{ websiteCrawler, domainConfidenceScorer },
 			companyWebsiteCollectionConfig,

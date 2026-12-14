@@ -124,7 +124,7 @@ describe("numFindableEmails benchmark", () => {
 					`  Golden patterns: ${[...goldenPatterns].join(", ") || "N/A"}`,
 					`  Findable: ${findable ? "YES" : "NO"}`,
 					`  Emails found: ${foundEmails.length}`,
-					`  Found emails: ${JSON.stringify(foundEmails)}`,
+					`  Found emails: ${JSON.stringify(foundEmails.map((found) => found.email))}`,
 					"",
 				].join("\n"),
 				logPath,

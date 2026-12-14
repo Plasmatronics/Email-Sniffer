@@ -8,4 +8,4 @@ export * from "./search";
 export * from "./verification";
 export * from "./integrations";
 export * from "./types";
-export * from "./shared";
+export * from "./patterns";

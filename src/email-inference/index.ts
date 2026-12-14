@@ -1,3 +1,3 @@
 export * from "./DomainResultAndPatternAggregator";
-export * from "./EmailPatternInferrer";
+export * from "../patterns/EmailPatternInferrer";
 export * from "./InferredEmailConfidenceScorer";

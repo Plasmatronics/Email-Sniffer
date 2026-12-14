@@ -1,12 +1,12 @@
-import {
-	EmailPattern,
-	generateEmailLocalPartMap,
-	PatternInference,
-} from "../../shared";
 import { ExtractedEmail } from "../../processing/EmailExtractor";
 import { TextChunker } from "../../processing/TextChunker";
 import { logger } from "../../infrastructure";
 import { extractLocalPart } from "../../utils";
+import {
+	EmailPattern,
+	generateEmailLocalPartMap,
+	PatternInference,
+} from "../emailPatterns";
 
 export class EmailPatternInferrer {
 	private readonly serviceName = "EmailPatternInferrer";

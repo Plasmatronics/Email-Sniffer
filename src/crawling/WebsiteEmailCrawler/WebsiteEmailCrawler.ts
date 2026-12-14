@@ -3,8 +3,8 @@ import { ParserStrategy } from "../parsers";
 import { MaxHeap } from "mnemonist";
 import { getKeywordsFromUrl, getUrlWeightFromKeywords } from "../../utils";
 import { PAGE_WEIGHTS } from "./pageWeights";
-import { PatternInference } from "../../shared";
-import { EmailPatternInferrer } from "../../email-inference/EmailPatternInferrer";
+import { PatternInference } from "../../patterns";
+import { EmailPatternInferrer } from "../../patterns/EmailPatternInferrer";
 import {
 	FetchResult,
 	MAX_CONTENT_LENGTH,

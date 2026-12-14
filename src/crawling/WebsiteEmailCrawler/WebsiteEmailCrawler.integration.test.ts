@@ -3,12 +3,12 @@ import type { AddressInfo } from "node:net";
 import { PlaywrightWebsiteFetcher } from "../WebsiteFetcher";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { EmailExtractor } from "../../processing/EmailExtractor";
-import { EmailPatternInferrer } from "../../email-inference/EmailPatternInferrer";
+import { EmailPatternInferrer } from "../../patterns/EmailPatternInferrer";
+import { EmailPattern } from "../../patterns/emailPatterns";
 import { TextChunker } from "../../processing/TextChunker";
 import { HTMLParserStrategy } from "../parsers";
 import { WebsiteEmailCrawler } from "./WebsiteEmailCrawler";
 import { DocumentClamper } from "../../processing/DocumentClamper";
-import { EmailPattern } from "../../shared";
 import { DEFAULT_WEBSITE_FETCHER_CONFIG } from "../WebsiteFetcher";
 
 describe("WebsiteEmailCrawler integration", () => {

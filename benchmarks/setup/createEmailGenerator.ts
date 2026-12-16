@@ -2,6 +2,7 @@ import {
 	CompanyWebsiteCollector,
 	DocumentClamper,
 	DomainConfidenceScorer,
+	DomainFinder,
 	DomainResultAndPatternAggregator,
 	EmailExtractor,
 	EmailGenerator,
@@ -10,20 +11,24 @@ import {
 	InferredEmailConfidenceScorer,
 	MXRecordRetriever,
 	PDFParserStrategy,
-	WebSearchCollector,
+	PatternFinder,
 	PlaywrightWebsiteFetcher,
 	SerpClient,
+	SMTPPatternFinder,
 	SMTPVerifier,
 	TextChunker,
+	WebPatternFinder,
+	WebSearchCollector,
 	WebSearcher,
 	WebsiteEmailCrawler,
 } from "../../src";
 import {
 	companyWebsiteCollectionConfig,
 	Configurables,
-	emailGeneratorConfig,
+	domainFinderConfig,
 	inferredEmailConfidenceScorerConfig,
 	loadEnv,
+	patternFinderConfig,
 	webSearcherConfig,
 	webSearcherQueryAddons,
 } from "../../src/config";
@@ -45,33 +50,46 @@ export function createEmailGenerator(
 	const webSearcher = new WebSearcher(new SerpClient(apiKey!), {
 		queryAddons: configurables.webSearcherQueryAddons ?? webSearcherQueryAddons,
 	});
-
-	return new EmailGenerator(
-		{
-			mxRecordRetriever,
-			domainConfidenceScorer,
-			smtpVerifier: new SMTPVerifier(fromEmail, ehloHostName),
-			companyWebsiteEmailEvidenceCollector: new CompanyWebsiteCollector(
-				{ websiteCrawler: websiteEmailCrawler, domainConfidenceScorer },
-				configurables.companyWebsiteCollectionConfig ??
-					companyWebsiteCollectionConfig,
-			),
-			webSearchEmailEvidenceCollector: new WebSearchCollector(
-				{
-					websiteCrawler: websiteEmailCrawler,
-					domainConfidenceScorer,
-					webSearcher,
-				},
-				configurables.webSearcherConfig ?? webSearcherConfig,
-			),
-			domainResultAndPatternAggregator: new DomainResultAndPatternAggregator(
-				mxRecordRetriever,
-			),
-			inferredEmailConfidenceScorer: new InferredEmailConfidenceScorer(
-				configurables.inferredEmailConfidenceScorerConfig ??
-					inferredEmailConfidenceScorerConfig,
-			),
-		},
-		configurables.emailGeneratorConfig ?? emailGeneratorConfig,
+	const companyWebsiteEmailEvidenceCollector = new CompanyWebsiteCollector(
+		{ websiteCrawler: websiteEmailCrawler, domainConfidenceScorer },
+		configurables.companyWebsiteCollectionConfig ??
+			companyWebsiteCollectionConfig,
 	);
+	const webSearchEmailEvidenceCollector = new WebSearchCollector(
+		{
+			websiteCrawler: websiteEmailCrawler,
+			domainConfidenceScorer,
+			webSearcher,
+		},
+		configurables.webSearcherConfig ?? webSearcherConfig,
+	);
+	const domainResultAndPatternAggregator = new DomainResultAndPatternAggregator(
+		mxRecordRetriever,
+	);
+	const smtpVerifier = new SMTPVerifier(fromEmail, ehloHostName);
+	const inferredEmailConfidenceScorer = new InferredEmailConfidenceScorer(
+		configurables.inferredEmailConfidenceScorerConfig ??
+			inferredEmailConfidenceScorerConfig,
+	);
+	const domainFinder = new DomainFinder(
+		companyWebsiteEmailEvidenceCollector,
+		domainResultAndPatternAggregator,
+		webSearchEmailEvidenceCollector,
+		configurables.domainFinderConfig ?? domainFinderConfig,
+	);
+	const patternFinder = new PatternFinder(
+		new SMTPPatternFinder(
+			smtpVerifier,
+			inferredEmailConfidenceScorer,
+			configurables.patternFinderConfig ?? patternFinderConfig,
+		),
+		new WebPatternFinder(
+			webSearchEmailEvidenceCollector,
+			domainResultAndPatternAggregator,
+			smtpVerifier,
+			inferredEmailConfidenceScorer,
+		),
+	);
+
+	return new EmailGenerator(domainFinder, patternFinder);
 }

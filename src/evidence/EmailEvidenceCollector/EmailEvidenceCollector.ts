@@ -1,4 +1,4 @@
-import { PatternInference } from "../../shared";
+import { PatternInference } from "../../patterns";
 
 export abstract class EmailEvidenceCollector<Input, Dependencies, Config> {
 	constructor(

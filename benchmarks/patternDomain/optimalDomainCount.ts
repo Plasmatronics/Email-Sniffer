@@ -1,11 +1,10 @@
-import { EmailGeneratorConfig } from "../../src";
+import { DomainFinderConfig } from "../../src";
 
 const domainAmounts = [1, 2];
 
-export const optimalDomainCountConfigs: EmailGeneratorConfig[] =
+export const optimalDomainCountConfigs: DomainFinderConfig[] =
 	domainAmounts.map((domainAmount) => {
 		return {
-			catchAllEmailLocalPart: "emailSnifferCatchAllTestingLocal",
-			numDomainsToVerify: domainAmount,
+			numDomainsToReturn: domainAmount,
 		};
 	});

@@ -1,9 +1,10 @@
-import type { EmailGeneratorConfig } from "../application/EmailGenerator";
+import { DomainFinderConfig } from "../domain";
 import type { InferredEmailConfidenceScorerConfig } from "../email-inference/InferredEmailConfidenceScorer";
 import type {
 	CompanyWebsiteCollectionConfig,
 	WebSearchCollectionConfig,
 } from "../evidence/EmailEvidenceCollector";
+import { PatternFinderConfig } from "../patterns";
 
 export const webSearcherQueryAddons = ["contact filetype:pdf", "contact"];
 export const companyWebsiteCollectionConfig: CompanyWebsiteCollectionConfig = {
@@ -20,17 +21,20 @@ export const inferredEmailConfidenceScorerConfig: InferredEmailConfidenceScorerC
 		},
 	};
 
-export const emailGeneratorConfig: EmailGeneratorConfig = {
+export const domainFinderConfig: DomainFinderConfig = {
+	numDomainsToReturn: 1,
+};
+export const patternFinderConfig: PatternFinderConfig = {
 	catchAllEmailLocalPart: "emailSnifferCatchAllTestingLocal",
-	numDomainsToVerify: 2,
 };
 
 export const webSearcherConfig: WebSearchCollectionConfig = {
-	numPagesToSearch: 1,
+	numPagesToSearch: 2,
 };
 
 export type Configurables = {
-	emailGeneratorConfig: EmailGeneratorConfig;
+	domainFinderConfig: DomainFinderConfig;
+	patternFinderConfig: PatternFinderConfig;
 	inferredEmailConfidenceScorerConfig: InferredEmailConfidenceScorerConfig;
 	companyWebsiteCollectionConfig: CompanyWebsiteCollectionConfig;
 	webSearcherQueryAddons: string[];

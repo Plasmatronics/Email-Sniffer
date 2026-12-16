@@ -1,13 +1,10 @@
-import { EmailPattern, KnownEmailPattern } from "../../shared";
 import { extractDomain } from "../../utils";
 import { EmailEvidence } from "../../evidence/EmailEvidenceCollector";
-import {
-	AggregatedCatchAllStatus,
-	DomainResult,
-} from "../../application/EmailGenerator";
 import { MXRecordRetriever } from "../../verification/MXRecordRetriever";
 import { logger } from "../../infrastructure";
 import type { Logger } from "pino";
+import { EmailPattern, KnownEmailPattern } from "../../patterns";
+import { AggregatedCatchAllStatus, DomainResult } from "../../domain";
 
 export interface DomainAndPatternAggregation {
 	patternFreq: Map<KnownEmailPattern, number>;
@@ -256,7 +253,7 @@ export class DomainResultAndPatternAggregator {
 		const patternFreq = new Map<KnownEmailPattern, number>(
 			Object.values(EmailPattern)
 				.filter((pattern) => pattern !== EmailPattern.Unknown)
-				.map((pattern) => [pattern, 0]),
+				.map((pattern) => [pattern as KnownEmailPattern, 0] as const),
 		);
 
 		for (const { email, pattern, patternEligible } of evidence) {

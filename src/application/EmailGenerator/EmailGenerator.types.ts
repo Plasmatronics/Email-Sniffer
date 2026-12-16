@@ -1,47 +1,11 @@
-import { KnownEmailPattern } from "../../shared";
-import { DomainConfidenceScorer } from "../../domain/DomainConfidenceScorer";
-import { DomainResultAndPatternAggregator } from "../../email-inference/DomainResultAndPatternAggregator";
-import {
-	CompanyWebsiteCollector,
-	WebSearchCollector,
-} from "../../evidence/EmailEvidenceCollector";
-import { InferredEmailConfidenceScorer } from "../../email-inference/InferredEmailConfidenceScorer";
-import { MXRecordRetriever } from "../../verification/MXRecordRetriever";
-import {
-	SMTPVerificationResult,
-	SMTPVerifier,
-} from "../../verification/SMTPVerifier";
+import { SMTPVerificationResult } from "../../verification/SMTPVerifier";
+import { AggregatedCatchAllStatus, CatchAllStatus } from "../../domain";
+import { KnownEmailPattern } from "../../patterns";
 
-export interface SearchInformation {
+export interface EmailInferenceRequest {
 	firstName: string;
 	lastName: string;
 	companyUrl: string;
-}
-
-export interface EmailGeneratorDependencies {
-	webSearchEmailEvidenceCollector: WebSearchCollector;
-	companyWebsiteEmailEvidenceCollector: CompanyWebsiteCollector;
-	smtpVerifier: SMTPVerifier;
-	domainResultAndPatternAggregator: DomainResultAndPatternAggregator;
-	mxRecordRetriever: MXRecordRetriever;
-	domainConfidenceScorer: DomainConfidenceScorer;
-	inferredEmailConfidenceScorer: InferredEmailConfidenceScorer;
-}
-
-export interface EmailGeneratorConfig {
-	catchAllEmailLocalPart: string;
-	numDomainsToVerify: number;
-}
-
-export type CatchAllStatus = "catch-all" | "not-catch-all" | "unknown";
-export type AggregatedCatchAllStatus = CatchAllStatus | "conflicting";
-
-export interface DomainResult {
-	domain: string;
-	mxRecords: string[];
-	domainConfidence: number;
-	catchAll: AggregatedCatchAllStatus;
-	count: number;
 }
 
 export interface EmailInferenceCandidate {

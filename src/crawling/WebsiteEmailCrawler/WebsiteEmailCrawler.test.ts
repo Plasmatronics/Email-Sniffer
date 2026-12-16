@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { DocumentClamper } from "../../processing/DocumentClamper";
 import { EmailExtractor } from "../../processing/EmailExtractor";
 import { TextChunker } from "../../processing/TextChunker";
-import { EmailPattern } from "../../shared";
-import { EmailPatternInferrer } from "../../email-inference/EmailPatternInferrer";
+import { EmailPatternInferrer } from "../../patterns/EmailPatternInferrer";
 import type { ParserStrategy } from "../parsers";
 import {
 	DEFAULT_WEBSITE_FETCHER_CONFIG,
@@ -17,6 +16,7 @@ import {
 	type WebsiteEmailCrawlerConfig,
 } from "./WebsiteEmailCrawler";
 import { logger } from "../../infrastructure";
+import { EmailPattern } from "../../patterns";
 
 const { fetch } = vi.hoisted(() => ({ fetch: vi.fn() }));
 

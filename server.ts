@@ -1,8 +1,9 @@
 import {
 	companyWebsiteCollectionConfig,
-	emailGeneratorConfig,
+	domainFinderConfig,
 	inferredEmailConfidenceScorerConfig,
 	loadEnv,
+	patternFinderConfig,
 	webSearcherConfig,
 	webSearcherQueryAddons,
 } from "./src/config";
@@ -28,6 +29,10 @@ import {
 	DomainResultAndPatternAggregator,
 	InferredEmailConfidenceScorer,
 	PlaywrightWebsiteFetcher,
+	DomainFinder,
+	PatternFinder,
+	SMTPPatternFinder,
+	WebPatternFinder,
 } from "./src";
 
 const {
@@ -57,32 +62,45 @@ const websiteCrawler = new WebsiteEmailCrawler(
 const domainConfidenceScorer = new DomainConfidenceScorer();
 const mxRecordRetriever = new MXRecordRetriever();
 
-const emailGenerator = new EmailGenerator(
-	{
-		webSearchEmailEvidenceCollector: new WebSearchCollector(
-			{
-				webSearcher,
-				websiteCrawler,
-				domainConfidenceScorer,
-			},
-			webSearcherConfig,
-		),
-		companyWebsiteEmailEvidenceCollector: new CompanyWebsiteCollector(
-			{ websiteCrawler, domainConfidenceScorer },
-			companyWebsiteCollectionConfig,
-		),
-		smtpVerifier: new SMTPVerifier(fromEmail, ehloHostName),
-		domainResultAndPatternAggregator: new DomainResultAndPatternAggregator(
-			mxRecordRetriever,
-		),
-		mxRecordRetriever,
-		domainConfidenceScorer,
-		inferredEmailConfidenceScorer: new InferredEmailConfidenceScorer(
-			inferredEmailConfidenceScorerConfig,
-		),
-	},
-	emailGeneratorConfig,
+const companyWebsiteEmailEvidenceCollector = new CompanyWebsiteCollector(
+	{ websiteCrawler, domainConfidenceScorer },
+	companyWebsiteCollectionConfig,
 );
+const webSearchEmailEvidenceCollector = new WebSearchCollector(
+	{
+		webSearcher,
+		websiteCrawler,
+		domainConfidenceScorer,
+	},
+	webSearcherConfig,
+);
+const domainResultAndPatternAggregator = new DomainResultAndPatternAggregator(
+	mxRecordRetriever,
+);
+const smtpVerifier = new SMTPVerifier(fromEmail, ehloHostName);
+const inferredEmailConfidenceScorer = new InferredEmailConfidenceScorer(
+	inferredEmailConfidenceScorerConfig,
+);
+const domainFinder = new DomainFinder(
+	companyWebsiteEmailEvidenceCollector,
+	domainResultAndPatternAggregator,
+	webSearchEmailEvidenceCollector,
+	domainFinderConfig,
+);
+const patternFinder = new PatternFinder(
+	new SMTPPatternFinder(
+		smtpVerifier,
+		inferredEmailConfidenceScorer,
+		patternFinderConfig,
+	),
+	new WebPatternFinder(
+		webSearchEmailEvidenceCollector,
+		domainResultAndPatternAggregator,
+		smtpVerifier,
+		inferredEmailConfidenceScorer,
+	),
+);
+const emailGenerator = new EmailGenerator(domainFinder, patternFinder);
 
 const app = express();
 app.use(express.json());

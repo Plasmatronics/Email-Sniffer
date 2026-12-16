@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
-import { EmailPattern } from "../../shared";
 import type { EmailEvidence } from "../../evidence/EmailEvidenceCollector";
 import { MXRecordRetriever } from "../../verification/MXRecordRetriever";
 import { DomainResultAndPatternAggregator } from "./DomainResultAndPatternAggregator";
+import { EmailPattern } from "../../patterns";
 
 function createEvidence(
 	values: Partial<EmailEvidence> & Pick<EmailEvidence, "email">,

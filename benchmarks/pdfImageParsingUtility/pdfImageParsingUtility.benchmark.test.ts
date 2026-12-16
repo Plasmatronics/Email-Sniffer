@@ -10,7 +10,7 @@ import {
 	TextChunker,
 	WebSearcher,
 } from "../../src";
-import { loadEnv } from "../../src/config";
+import { loadEnv, webSearcherConfig } from "../../src/config";
 import { extractDomain } from "../../src/utils";
 import {
 	goldenDataSet,
@@ -92,7 +92,10 @@ describe("PDF image parsing utility benchmark", () => {
 			const searchQuery = `@${domain}`;
 			log(`Case Start: [${companyUrl}] [query=${searchQuery}]`, logPath);
 
-			const searchResults = await webSearcher.fetchResults(searchQuery);
+			const searchResults = await webSearcher.fetchResults(
+				searchQuery,
+				webSearcherConfig.numPagesToSearch,
+			);
 			const pdfUrls = [
 				...new Set(
 					searchResults

@@ -10,7 +10,6 @@ import {
 	saveCheckpoint,
 } from "../setup";
 import { optimalDomainCountConfigs } from "./optimalDomainCount";
-import { emailGeneratorConfig } from "../../src/config";
 
 const logPath = resolve(__dirname, "benchmark.log");
 const checkpointPath = resolve(__dirname, "checkpoint.jsonl");
@@ -46,8 +45,8 @@ describe("searchQuery benchmark", () => {
 
 	describe.each(optimalDomainCountConfigs)(
 		"query %s",
-		({ numDomainsToVerify }) => {
-			const mapKey = `${numDomainsToVerify}`;
+		({ numDomainsToReturn }) => {
+			const mapKey = `${numDomainsToReturn}`;
 
 			test.each([...goldenDataSet.entries()])(
 				"runs EmailGenerator for %s",
@@ -55,7 +54,7 @@ describe("searchQuery benchmark", () => {
 					if (!fetcher)
 						throw new Error("Benchmark fetcher was not initialized");
 
-					const checkpointKey = `${numDomainsToVerify}-${companyUrl}`;
+					const checkpointKey = `${numDomainsToReturn}-${companyUrl}`;
 					if (checkpointKey in checkpointMap) {
 						if (checkpointMap[checkpointKey]) {
 							matchedByQuery.set(mapKey, (matchedByQuery.get(mapKey) ?? 0) + 1);
@@ -65,15 +64,11 @@ describe("searchQuery benchmark", () => {
 					}
 
 					log(
-						`Case Start: [Num_Domains: ${numDomainsToVerify}] [${companyUrl}]`,
+						`Case Start: [Num_Domains: ${numDomainsToReturn}] [${companyUrl}]`,
 						logPath,
 					);
 					const generator = createEmailGenerator(fetcher, {
-						emailGeneratorConfig: {
-							catchAllEmailLocalPart:
-								emailGeneratorConfig.catchAllEmailLocalPart,
-							numDomainsToVerify,
-						},
+						domainFinderConfig: { numDomainsToReturn },
 					});
 					if (hasRunLiveCase) await waitForBenchmarkCooldown();
 					hasRunLiveCase = true;
@@ -95,7 +90,7 @@ describe("searchQuery benchmark", () => {
 
 					log(
 						[
-							`Case Result: [Num_Domains: ${numDomainsToVerify}] [${companyUrl}]`,
+							`Case Result: [Num_Domains: ${numDomainsToReturn}] [${companyUrl}]`,
 							`  Result: ${matched ? "MATCH" : "MISS"}`,
 							`  Expected: ${entry.goldenResults.join(", ")}`,
 							`  Received: ${result.success ? result.inferredEmail : "N/A"}`,
@@ -115,7 +110,7 @@ describe("searchQuery benchmark", () => {
 			afterAll(() => {
 				if (fetcher)
 					log(
-						`##### Query Result: [Num_Domains: ${numDomainsToVerify}]: ${matchedByQuery.get(mapKey) ?? 0}/${goldenDataSet.size} #####`,
+						`##### Query Result: [Num_Domains: ${numDomainsToReturn}]: ${matchedByQuery.get(mapKey) ?? 0}/${goldenDataSet.size} #####`,
 						logPath,
 					);
 			});
@@ -127,17 +122,17 @@ describe("searchQuery benchmark", () => {
 			try {
 				const rankedQueries = optimalDomainCountConfigs
 					.map((config) => {
-						const { numDomainsToVerify } = config;
-						const mapKey = `${numDomainsToVerify}`;
+						const { numDomainsToReturn } = config;
+						const mapKey = `${numDomainsToReturn}`;
 						return {
-							numDomainsToVerify,
+							numDomainsToReturn,
 							matched: matchedByQuery.get(mapKey) ?? 0,
 						};
 					})
 					.sort((a, b) => b.matched - a.matched);
 
-				rankedQueries.forEach(({ numDomainsToVerify, matched }, index) => {
-					const message = `${index + 1}. benchmark [Num_Domains: ${numDomainsToVerify}]: ${matched}/${goldenDataSet.size} golden tests matched`;
+				rankedQueries.forEach(({ numDomainsToReturn, matched }, index) => {
+					const message = `${index + 1}. benchmark [Num_Domains: ${numDomainsToReturn}]: ${matched}/${goldenDataSet.size} golden tests matched`;
 					log(message, logPath);
 					console.info(message);
 				});

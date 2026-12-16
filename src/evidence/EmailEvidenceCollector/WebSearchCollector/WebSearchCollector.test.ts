@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { EmailPattern, type PatternInference } from "../../../shared";
+import { EmailPattern, type PatternInference } from "../../../patterns";
 import {
 	DomainConfidenceScorer,
 	VerificationResult,
 } from "../../../domain/DomainConfidenceScorer";
 import { DocumentClamper } from "../../../processing/DocumentClamper";
 import { EmailExtractor } from "../../../processing/EmailExtractor";
-import { EmailPatternInferrer } from "../../../email-inference/EmailPatternInferrer";
+import { EmailPatternInferrer } from "../../../patterns/EmailPatternInferrer";
 import { TextChunker } from "../../../processing/TextChunker";
 import { WebSearcher } from "../../../search/WebSearcher";
 import { WebsiteEmailCrawler } from "../../../crawling/WebsiteEmailCrawler";

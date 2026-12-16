@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { EmailPattern, type KnownEmailPattern } from "../../shared";
 import type {
 	EmailInferenceCandidate,
 	SuccessfulEmailInferenceResults,
 } from "../../application/EmailGenerator";
 import { InferredEmailConfidenceScorer } from "./InferredEmailConfidenceScorer";
 import { inferredEmailConfidenceScorerConfig } from "../../config";
+import { EmailPattern, KnownEmailPattern } from "../../patterns";
 
 function createCandidate(
 	values: Partial<EmailInferenceCandidate> = {},

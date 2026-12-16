@@ -1,14 +1,20 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
 	companyWebsiteCollectionConfig,
-	emailGeneratorConfig,
+	domainFinderConfig,
 	inferredEmailConfidenceScorerConfig,
+	patternFinderConfig,
 	webSearcherConfig,
 	webSearcherQueryAddons,
 } from "../../config";
 import { DomainConfidenceScorer } from "../../domain/DomainConfidenceScorer";
 import { DomainResultAndPatternAggregator } from "../../email-inference/DomainResultAndPatternAggregator";
-import { EmailPatternInferrer } from "../../email-inference/EmailPatternInferrer";
+import {
+	EmailPatternInferrer,
+	PatternFinder,
+	SMTPPatternFinder,
+	WebPatternFinder,
+} from "../../patterns";
 import { InferredEmailConfidenceScorer } from "../../email-inference/InferredEmailConfidenceScorer";
 import {
 	CompanyWebsiteCollector,
@@ -25,6 +31,7 @@ import { HTMLParserStrategy, PDFParserStrategy } from "../../crawling/parsers";
 import { WebsiteEmailCrawler } from "../../crawling/WebsiteEmailCrawler";
 import { PlaywrightWebsiteFetcher } from "../../crawling/WebsiteFetcher/PlaywrightWebsiteFetcher";
 import { EmailGenerator } from "./EmailGenerator";
+import { DomainFinder } from "../../domain/DomainFinder";
 
 const fromMailbox = process.env.FROM_MAILBOX;
 const ehloHostName = process.env.SMTP_EHLO_HOSTNAME;
@@ -65,41 +72,55 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 			queryAddons: webSearcherQueryAddons,
 		});
 
-		const generator = new EmailGenerator(
+		const companyWebsiteEmailEvidenceCollector = new CompanyWebsiteCollector(
 			{
-				companyWebsiteEmailEvidenceCollector: new CompanyWebsiteCollector(
-					{
-						websiteCrawler,
-						domainConfidenceScorer,
-					},
-					companyWebsiteCollectionConfig,
-				),
-				webSearchEmailEvidenceCollector: new WebSearchCollector(
-					{
-						websiteCrawler,
-						domainConfidenceScorer,
-						webSearcher,
-					},
-					webSearcherConfig,
-				),
-				smtpVerifier: new SMTPVerifier(fromMailbox!, ehloHostName!),
-				domainResultAndPatternAggregator: new DomainResultAndPatternAggregator(
-					mxRecordRetriever,
-				),
-				mxRecordRetriever,
+				websiteCrawler,
 				domainConfidenceScorer,
-				inferredEmailConfidenceScorer: new InferredEmailConfidenceScorer(
-					inferredEmailConfidenceScorerConfig,
-				),
 			},
-			emailGeneratorConfig,
+			companyWebsiteCollectionConfig,
 		);
+		const webSearchEmailEvidenceCollector = new WebSearchCollector(
+			{
+				websiteCrawler,
+				domainConfidenceScorer,
+				webSearcher,
+			},
+			webSearcherConfig,
+		);
+		const domainResultAndPatternAggregator =
+			new DomainResultAndPatternAggregator(mxRecordRetriever);
+		const smtpVerifier = new SMTPVerifier(fromMailbox!, ehloHostName!);
+		const inferredEmailConfidenceScorer = new InferredEmailConfidenceScorer(
+			inferredEmailConfidenceScorerConfig,
+		);
+		const domainFinder = new DomainFinder(
+			companyWebsiteEmailEvidenceCollector,
+			domainResultAndPatternAggregator,
+			webSearchEmailEvidenceCollector,
+			domainFinderConfig,
+		);
+		const patternFinder = new PatternFinder(
+			new SMTPPatternFinder(
+				smtpVerifier,
+				inferredEmailConfidenceScorer,
+				patternFinderConfig,
+			),
+			new WebPatternFinder(
+				webSearchEmailEvidenceCollector,
+				domainResultAndPatternAggregator,
+				smtpVerifier,
+				inferredEmailConfidenceScorer,
+			),
+		);
+
+		const generator = new EmailGenerator(domainFinder, patternFinder);
 
 		const result = await generator.inferEmail({
 			firstName: smokeTestFirstName!,
 			lastName: smokeTestLastName!,
 			companyUrl: smokeTestUrl!,
 		});
+		console.log({ result });
 
 		expect(result.success).toBe(true);
 	}, 250_000);

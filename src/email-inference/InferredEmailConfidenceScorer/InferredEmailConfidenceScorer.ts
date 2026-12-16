@@ -1,9 +1,9 @@
-import { KnownEmailPattern } from "../../shared";
 import {
 	EmailInferenceCandidate,
 	EmailInferenceResults,
 } from "../../application/EmailGenerator";
 import { logger } from "../../infrastructure";
+import { KnownEmailPattern } from "../../patterns";
 
 export interface EmailScorerWeights {
 	domainWeight: number;

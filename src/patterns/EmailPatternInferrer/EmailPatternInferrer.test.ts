@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { EmailPattern } from "../../shared";
+import { EmailPattern } from "../emailPatterns";
 import type { ExtractedEmail } from "../../processing/EmailExtractor";
 import { TextChunker } from "../../processing/TextChunker";
 import { EmailPatternInferrer } from "./EmailPatternInferrer";

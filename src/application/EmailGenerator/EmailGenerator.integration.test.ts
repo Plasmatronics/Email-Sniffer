@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
 	companyWebsiteCollectionConfig,
+	domainFinderConfig,
 	inferredEmailConfidenceScorerConfig,
 	patternFinderConfig,
 	webSearcherConfig,
@@ -96,7 +97,7 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 			companyWebsiteEmailEvidenceCollector,
 			domainResultAndPatternAggregator,
 			webSearchEmailEvidenceCollector,
-			{ numDomainsToReturn: 5 },
+			domainFinderConfig,
 		);
 		const patternFinder = new PatternFinder(
 			new SMTPPatternFinder(
@@ -119,6 +120,7 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 			lastName: smokeTestLastName!,
 			companyUrl: smokeTestUrl!,
 		});
+		console.log({ result });
 
 		expect(result.success).toBe(true);
 	}, 250_000);

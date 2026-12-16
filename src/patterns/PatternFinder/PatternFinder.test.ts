@@ -8,6 +8,7 @@ import type { DomainSearchResults } from "../../domain";
 import type { SMTPPatternFinder } from "../SMTPPatternFinder";
 import type { WebPatternFinder } from "../WebPatternFinder";
 import { PatternFinder } from "./PatternFinder";
+import { EmailPattern } from "../emailPatterns";
 
 const searchResults = {
 	domainResults: [],
@@ -25,7 +26,7 @@ const successfulResult: SuccessfulEmailInferenceResults = {
 	catchAll: "not-catch-all",
 	confidence: 90,
 	success: true,
-	pattern: "{firstName}.{lastName}",
+	pattern: EmailPattern.FirstNameLastName,
 	inferredEmail: "alice.smith@example.com",
 };
 

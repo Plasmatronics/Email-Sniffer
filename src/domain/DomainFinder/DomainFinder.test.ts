@@ -1,5 +1,4 @@
 import { describe, expect, test, vi } from "vitest";
-import type { DomainResult } from "../../application/EmailGenerator";
 import type {
 	DomainAndPatternAggregation,
 	DomainResultAndPatternAggregator,
@@ -10,6 +9,7 @@ import type {
 	WebSearchCollector,
 } from "../../evidence/EmailEvidenceCollector";
 import { DomainFinder } from "./DomainFinder";
+import { DomainResult } from "./DomainFinder.types";
 
 const COMPANY_URL = "https://example.com";
 

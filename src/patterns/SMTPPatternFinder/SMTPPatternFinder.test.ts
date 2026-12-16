@@ -1,11 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
 import type {
-	DomainResult,
 	EmailInferenceCandidate,
 	EmailInferenceRequest,
 	EmailInferenceResults,
 } from "../../application";
-import type { DomainSearchResults } from "../../domain";
+import type { DomainResult, DomainSearchResults } from "../../domain";
 import type { InferredEmailConfidenceScorer } from "../../email-inference";
 import { EmailPattern } from "../emailPatterns";
 import type { SMTPVerificationResult, SMTPVerifier } from "../../verification";

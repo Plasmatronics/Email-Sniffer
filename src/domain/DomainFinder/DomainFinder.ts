@@ -1,5 +1,4 @@
 import { Logger } from "pino";
-import { DomainResult } from "../../application";
 import {
 	DomainAndPatternAggregation,
 	DomainResultAndPatternAggregator,
@@ -10,6 +9,7 @@ import {
 	WebSearchCollector,
 } from "../../evidence";
 import { logger } from "../../infrastructure";
+import { getRankedDomains } from "../../utils";
 
 export interface DomainFinderConfig {
 	numDomainsToReturn: number;
@@ -35,7 +35,7 @@ export class DomainFinder {
 			serviceName: this.serviceName,
 			companyUrl: companyUrl,
 		});
-		childLogger.info({ companyUrl }, "Beginning domain search");
+		childLogger.info("Beginning domain search");
 
 		try {
 			try {
@@ -75,13 +75,6 @@ export class DomainFinder {
 		}
 	}
 
-	private getRankedDomains(domains: DomainResult[]): DomainResult[] {
-		return domains.toSorted((a, b) => {
-			const domainConfidenceDiff = b.domainConfidence - a.domainConfidence;
-			return domainConfidenceDiff ? domainConfidenceDiff : b.count - a.count;
-		});
-	}
-
 	private async completeDomainSearch(
 		evidence: EmailEvidence[],
 		serpConducted: boolean,
@@ -95,7 +88,7 @@ export class DomainFinder {
 			if (!domainResults.length)
 				throw new Error("Unable to retrieve any domain results");
 
-			const rankedCandidates = this.getRankedDomains(domainResults).slice(
+			const rankedCandidates = getRankedDomains(domainResults).slice(
 				0,
 				this.domainFinderConfig.numDomainsToReturn,
 			);

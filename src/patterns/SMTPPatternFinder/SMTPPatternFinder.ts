@@ -69,7 +69,7 @@ export class SMTPPatternFinder implements PatternFinderStrategy {
 			);
 			return acceptedCandidate;
 		} catch (err: unknown) {
-			const reason = `SMTP Pattern Inference Failed: ${err instanceof Error ? err.message : ""} "An unknown error ocurred"`;
+			const reason = `SMTP Pattern Inference Failed: ${err instanceof Error ? err.message : "An unknown error ocurred"}`;
 			childLogger.warn({ err }, reason);
 
 			return {

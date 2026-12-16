@@ -103,7 +103,7 @@ export class WebPatternFinder implements PatternFinderStrategy {
 			);
 			return scoredCandidate;
 		} catch (err: unknown) {
-			const reason = `Pattern Web Search Failed: ${err instanceof Error ? err.message : ""} "An unknown error ocurred"`;
+			const reason = `Pattern Web Search Failed: ${err instanceof Error ? err.message : "An unknown error ocurred"}`;
 			childLogger.warn({ err }, reason);
 
 			return {

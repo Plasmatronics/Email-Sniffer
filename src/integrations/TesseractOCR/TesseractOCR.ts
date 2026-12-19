@@ -15,7 +15,7 @@ export interface OCRClientConfig {
 }
 
 export interface OCRClient {
-	recognize(pngBuffer: Buffer<ArrayBuffer>): Promise<OCRResult>;
+	recognize(pngBuffer: Buffer): Promise<OCRResult>;
 }
 
 export class TesseractOCRClient implements OCRClient {
@@ -112,7 +112,7 @@ export class TesseractOCRClient implements OCRClient {
 		}
 	}
 
-	async recognize(pngBuffer: Buffer<ArrayBuffer>): Promise<OCRResult> {
+	async recognize(pngBuffer: Buffer): Promise<OCRResult> {
 		this.childLogger.debug("Initializing recognize operation");
 		const recognizePromise = this.recognizeInternal(pngBuffer);
 		this.activeRecognitions.add(recognizePromise);
@@ -126,9 +126,7 @@ export class TesseractOCRClient implements OCRClient {
 		}
 	}
 
-	private async recognizeInternal(
-		pngBuffer: Buffer<ArrayBuffer>,
-	): Promise<OCRResult> {
+	private async recognizeInternal(pngBuffer: Buffer): Promise<OCRResult> {
 		try {
 			if (this.closeSchedulerPromise)
 				throw new Error("Cannot recognize while OCR scheduler is closing");

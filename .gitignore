@@ -34,3 +34,4 @@ benchmarks/**/*.jsonl
 storybook-static
 
 .eslintcache
+.cache/

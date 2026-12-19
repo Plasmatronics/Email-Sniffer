@@ -38,6 +38,7 @@ Create a .env file and transfer the mocked variables from the example .env to yo
 | `SMOKE_TEST_URL`        | Url for smoke tests. `optional`                      |
 | `SMOKE_TEST_FIRST_NAME` | Url for smoke tests. `optional`                      |
 | `SMOKE_TEST_LAST_NAME`  | Url for smoke tests. `optional`                      |
+| `TESSERACT_CACHE_PATH`  | path for cache created by tesseract.js (OCR).        |
 
 ## Run the server
 
@@ -96,16 +97,16 @@ The endpoint returns `200` when all vital integrations are healthy and `503` oth
 - `server.ts` — Express server setup and dependency wiring
 - `src/application` — Application-level orchestration, including email generation
 
+- `src/config` — Scripts or vars used for configuration
 - `src/crawling` — Website fetching, crawling, and HTML/PDF parsing
 - `src/domain` — Domain confidence scoring
 - `src/email-inference` — Email-pattern inference and confidence aggregation
 - `src/evidence` — Evidence collection from company websites and PDF search
 - `src/infrastructure` — Internal Infrastructure, including logging
 - `src/integrations` — External service integrations, such as SerpApi
+- `src/patterns` — Pattern inference and pattern finders
 - `src/processing` — Text chunking, document clamping, and email extraction
 - `src/search` — Web search functionality
-- `src/shared` — Shared email-pattern definitions
-- `src/config` — Scripts or vars used for configuration
 - `src/types` — Shared TypeScript types
 - `src/utils` — Environment loading and reusable URL/email utilities
 - `src/verification` — SMTP and MX-record verification

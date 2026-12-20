@@ -54,12 +54,10 @@ describe("OCRExtractionStrategy", () => {
 
 	test("renders the page and extracts OCR text and links", async () => {
 		const renderPage = vi.fn().mockResolvedValue(Buffer.from("png"));
-		const recognize = vi
-			.fn()
-			.mockResolvedValue({
-				text: "Visit https://example.com/ocr",
-				confidence: 90,
-			});
+		const recognize = vi.fn().mockResolvedValue({
+			text: "Visit https://example.com/ocr",
+			confidence: 90,
+		});
 		const extractLinks = vi.fn().mockReturnValue(["https://example.com/ocr"]);
 		const strategy = createStrategy({ recognize }, { extractLinks });
 

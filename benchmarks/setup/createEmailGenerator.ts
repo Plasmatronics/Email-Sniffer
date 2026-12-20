@@ -38,20 +38,18 @@ import {
 	webSearcherQueryAddons,
 } from "../../src/config";
 
-const { fromEmail, ehloHostName, apiKey, tesseractCachePath } = loadEnv();
+const { fromEmail, ehloHostName, apiKey } = loadEnv();
 
-export const createEmailGenerator = async (
+export const createEmailGenerator = (
 	fetcher: PlaywrightWebsiteFetcher,
+	ocrClient: TesseractOCRClient,
 	configurables: Partial<Configurables>,
-): Promise<EmailGenerator> => {
+): EmailGenerator => {
 	const linkExtractor = new LinkExtractor();
 	const ocrPdfExtractionStrategy = new OCRExtractionStrategy(
 		configurables.ocrPdfExtractionStrategyConfig ??
 			ocrPdfExtractionStrategyConfig,
-		await TesseractOCRClient.create({
-			workerCap: 2,
-			cachePath: tesseractCachePath,
-		}),
+		ocrClient,
 		linkExtractor,
 	);
 	const textPdfExtractionStrategy = new TextExtractionStrategy(linkExtractor);

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { resolve } from "node:path";
-import { PlaywrightWebsiteFetcher } from "../../src";
+import { PlaywrightWebsiteFetcher, TesseractOCRClient } from "../../src";
+import { loadEnv } from "../../src/config";
 import {
 	createEmailGenerator,
 	goldenDataSet,
@@ -25,12 +26,17 @@ describe("searchQuery benchmark", () => {
 	const matchedByQuery = new Map<string, number>();
 	const checkpointMap: Record<string, boolean> = {};
 	let fetcher: PlaywrightWebsiteFetcher | undefined;
+	let ocrClient: TesseractOCRClient | undefined;
 	let hasRunLiveCase = false;
 
 	beforeAll(async () => {
 		try {
 			hydrateCheckpointMap(checkpointMap, checkpointPath);
 			fetcher = await PlaywrightWebsiteFetcher.createFetcher({});
+			ocrClient = await TesseractOCRClient.create({
+				workerCap: 2,
+				cachePath: loadEnv().tesseractCachePath,
+			});
 			log(
 				`--------------------${new Date().toISOString()}--------------------`,
 				logPath,
@@ -51,8 +57,8 @@ describe("searchQuery benchmark", () => {
 			test.each([...goldenDataSet.entries()])(
 				"runs EmailGenerator for %s",
 				async (companyUrl: string, entry: GoldenEntry) => {
-					if (!fetcher)
-						throw new Error("Benchmark fetcher was not initialized");
+					if (!fetcher || !ocrClient)
+						throw new Error("Benchmark dependencies were not initialized");
 
 					const checkpointKey = `${numDomainsToReturn}-${companyUrl}`;
 					if (checkpointKey in checkpointMap) {
@@ -67,7 +73,7 @@ describe("searchQuery benchmark", () => {
 						`Case Start: [Num_Domains: ${numDomainsToReturn}] [${companyUrl}]`,
 						logPath,
 					);
-					const generator = await createEmailGenerator(fetcher, {
+					const generator = createEmailGenerator(fetcher, ocrClient, {
 						domainFinderConfig: { numDomainsToReturn },
 					});
 					if (hasRunLiveCase) await waitForBenchmarkCooldown();
@@ -138,6 +144,7 @@ describe("searchQuery benchmark", () => {
 				});
 			} finally {
 				await fetcher.close();
+				if (ocrClient) await ocrClient.shutdownScheduler();
 			}
 		}
 	});

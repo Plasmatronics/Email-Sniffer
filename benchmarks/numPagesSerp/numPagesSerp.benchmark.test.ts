@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { resolve } from "node:path";
-import { PlaywrightWebsiteFetcher } from "../../src";
+import { PlaywrightWebsiteFetcher, TesseractOCRClient } from "../../src";
+import { loadEnv } from "../../src/config";
 import {
 	createEmailGenerator,
 	GoldenEntry,
@@ -18,6 +19,7 @@ describe("numPagesSerp benchmark", () => {
 	const matchedByNumPages = new Map<number, number>();
 	const checkpointMap: Record<string, boolean> = {};
 	let fetcher: PlaywrightWebsiteFetcher | undefined;
+	let ocrClient: TesseractOCRClient | undefined;
 
 	const recordMatch = (numPages: number, matched: boolean) => {
 		if (matched)
@@ -31,6 +33,10 @@ describe("numPagesSerp benchmark", () => {
 		try {
 			hydrateCheckpointMap(checkpointMap, checkpointPath);
 			fetcher = await PlaywrightWebsiteFetcher.createFetcher({});
+			ocrClient = await TesseractOCRClient.create({
+				workerCap: 2,
+				cachePath: loadEnv().tesseractCachePath,
+			});
 			log(
 				`--------------------${new Date().toISOString()}--------------------`,
 				logPath,
@@ -47,7 +53,8 @@ describe("numPagesSerp benchmark", () => {
 		test.each([...goldenDataSet.entries()])(
 			"runs EmailGenerator for %s",
 			async (companyUrl: string, entry: GoldenEntry) => {
-				if (!fetcher) throw new Error("Benchmark fetcher was not initialized");
+				if (!fetcher || !ocrClient)
+					throw new Error("Benchmark dependencies were not initialized");
 
 				const benchmarkParam = String(numPages);
 				const checkpointKey = `${benchmarkParam}-${companyUrl}`;
@@ -58,7 +65,7 @@ describe("numPagesSerp benchmark", () => {
 
 				log(`Case Start: [numPages=${numPages}] [${companyUrl}]`, logPath);
 				const startTime = Date.now();
-				const generator = await createEmailGenerator(fetcher, {
+				const generator = createEmailGenerator(fetcher, ocrClient, {
 					webSearcherConfig: { numPagesToSearch: numPages },
 				});
 				const result = await generator.inferEmail({
@@ -120,6 +127,7 @@ describe("numPagesSerp benchmark", () => {
 			});
 		} finally {
 			await fetcher.close();
+			if (ocrClient) await ocrClient.shutdownScheduler();
 		}
 	});
 });

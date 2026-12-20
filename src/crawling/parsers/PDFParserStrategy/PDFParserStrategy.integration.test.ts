@@ -1,9 +1,12 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { LinkExtractor } from "../../../processing";
+import { OCRExtractionStrategy } from "./extractionStrategies/OCRExtractionStrategy";
+import { TextExtractionStrategy } from "./extractionStrategies/TextExtractionStrategy";
 import { PDFParserStrategy } from "./PDFParserStrategy";
 
 function createPdfFixture(): Buffer {
 	const contentStream =
-		"BT /F1 12 Tf 72 720 Td (Contact jane@example.com) Tj ET";
+		"BT /F1 12 Tf 72 720 Td (Visit https://example.com/contact) Tj ET";
 	const objects = [
 		"<< /Type /Catalog /Pages 2 0 R >>",
 		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -31,12 +34,22 @@ function createPdfFixture(): Buffer {
 }
 
 describe("PDFParserStrategy integration", () => {
-	test("extracts text and embedded links from a real PDF", async () => {
-		const strategy = new PDFParserStrategy();
+	test("extracts text and links from a real PDF", async () => {
+		const linkExtractor = new LinkExtractor();
+		const ocrStrategy = new OCRExtractionStrategy(
+			{ maxTextDensity: 0, minPassingConfidence: 50 },
+			{ recognize: vi.fn() },
+			linkExtractor,
+		);
+		const textStrategy = new TextExtractionStrategy(linkExtractor);
+		const strategy = new PDFParserStrategy(textStrategy, ocrStrategy);
 
 		const result = await strategy.parse(createPdfFixture());
 
-		expect(result.text).toContain("Contact jane@example.com");
-		expect(result.links).toEqual(["https://example.com/contact"]);
+		expect(result).toEqual({
+			text: "Visit https://example.com/contact",
+			links: ["https://example.com/contact"],
+			errors: [],
+		});
 	});
 });

@@ -67,7 +67,7 @@ describe("searchQuery benchmark", () => {
 						`Case Start: [Num_Domains: ${numDomainsToReturn}] [${companyUrl}]`,
 						logPath,
 					);
-					const generator = createEmailGenerator(fetcher, {
+					const generator = await createEmailGenerator(fetcher, {
 						domainFinderConfig: { numDomainsToReturn },
 					});
 					if (hasRunLiveCase) await waitForBenchmarkCooldown();

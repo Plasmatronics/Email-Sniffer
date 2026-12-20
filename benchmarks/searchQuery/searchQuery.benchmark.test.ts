@@ -53,7 +53,7 @@ describe("searchQuery benchmark", () => {
 				}
 
 				log(`Case Start: [${queryAddon}] [${companyUrl}]`, logPath);
-				const generator = createEmailGenerator(fetcher, {
+				const generator = await createEmailGenerator(fetcher, {
 					webSearcherQueryAddons: [queryAddon],
 				});
 

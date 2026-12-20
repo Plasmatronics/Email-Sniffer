@@ -58,7 +58,7 @@ describe("numPagesSerp benchmark", () => {
 
 				log(`Case Start: [numPages=${numPages}] [${companyUrl}]`, logPath);
 				const startTime = Date.now();
-				const generator = createEmailGenerator(fetcher, {
+				const generator = await createEmailGenerator(fetcher, {
 					webSearcherConfig: { numPagesToSearch: numPages },
 				});
 				const result = await generator.inferEmail({

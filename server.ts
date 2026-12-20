@@ -3,6 +3,7 @@ import {
 	domainFinderConfig,
 	inferredEmailConfidenceScorerConfig,
 	loadEnv,
+	ocrPdfExtractionStrategyConfig,
 	patternFinderConfig,
 	webSearcherConfig,
 	webSearcherQueryAddons,
@@ -33,6 +34,10 @@ import {
 	PatternFinder,
 	SMTPPatternFinder,
 	WebPatternFinder,
+	LinkExtractor,
+	OCRExtractionStrategy,
+	TesseractOCRClient,
+	TextExtractionStrategy,
 } from "./src";
 
 const {
@@ -40,6 +45,7 @@ const {
 	ehloHostName,
 	serverPort: serverPortNumber,
 	apiKey,
+	tesseractCachePath,
 } = loadEnv();
 
 let websiteFetcher: PlaywrightWebsiteFetcher;
@@ -50,11 +56,40 @@ try {
 	process.exit(1);
 }
 
+let ocrClient: TesseractOCRClient;
+try {
+	ocrClient = await TesseractOCRClient.create({
+		workerCap: 2,
+		cachePath: tesseractCachePath,
+	});
+} catch (error: unknown) {
+	console.error("Failed to initialize Tesseract OCR:", error);
+
+	try {
+		await websiteFetcher.close();
+	} catch (closeError: unknown) {
+		console.error("Browser shutdown failed", closeError);
+	}
+
+	process.exit(1);
+}
+
+const linkExtractor = new LinkExtractor();
+const ocrPdfExtractionStrategy = new OCRExtractionStrategy(
+	ocrPdfExtractionStrategyConfig,
+	ocrClient,
+	linkExtractor,
+);
+const textPdfExtractionStrategy = new TextExtractionStrategy(linkExtractor);
+
 const webSearcher = new WebSearcher(new SerpClient(apiKey), {
 	queryAddons: webSearcherQueryAddons,
 });
 const websiteCrawler = new WebsiteEmailCrawler(
-	[new HTMLParserStrategy(), new PDFParserStrategy()],
+	[
+		new HTMLParserStrategy(),
+		new PDFParserStrategy(textPdfExtractionStrategy, ocrPdfExtractionStrategy),
+	],
 	new EmailExtractor(new TextChunker(), new DocumentClamper()),
 	new EmailPatternInferrer(new TextChunker()),
 	websiteFetcher,
@@ -168,6 +203,14 @@ const shutdown = (signal: string) => {
 			console.error(err);
 			process.exitCode = 1;
 		}
+
+		try {
+			await ocrClient.shutdownScheduler();
+		} catch (err: unknown) {
+			console.error("OCR shutdown failed", err);
+			process.exitCode = 1;
+		}
+
 		try {
 			await websiteFetcher.close();
 		} catch (err: unknown) {

@@ -1,19 +1,15 @@
 import * as cheerio from "cheerio";
 import { Text } from "domhandler";
 import { ParsedResults, ParserStrategy } from "../parserStrategy.types";
-import { logger } from "../../../infrastructure";
 
 export class HTMLParserStrategy implements ParserStrategy {
-	private readonly serviceName = "HTMLParserStrategy";
-
 	supports(contentType: string): boolean {
 		return contentType.split(";")[0].trim().toLowerCase() === "text/html";
 	}
 
 	async parse(content: Buffer): Promise<ParsedResults> {
-		const startTime = Date.now();
-		const childLogger = logger.child({ serviceName: this.serviceName });
 		const $ = cheerio.loadBuffer(content);
+		const errors: Error[] = [];
 
 		$("script, style, noscript, template, svg").remove();
 
@@ -25,9 +21,11 @@ export class HTMLParserStrategy implements ParserStrategy {
 				const recipients = decodeURIComponent(new URL(href).pathname);
 				$(element).append(new Text(` ${recipients}`));
 			} catch (err: unknown) {
-				childLogger.warn(
-					{ err, href, durationMs: Date.now() - startTime },
-					"Encountered malformed mailto link",
+				errors.push(
+					new Error(
+						`An error occurred during HTMLParsing: "Encountered malformed mailto link"`,
+						{ cause: err },
+					),
 				);
 			}
 		});
@@ -41,14 +39,6 @@ export class HTMLParserStrategy implements ParserStrategy {
 			.map((_, el) => $(el).attr("href"))
 			.get();
 
-		const result = {
-			text,
-			links,
-		};
-		childLogger.debug(
-			{ links: links.length, durationMs: Date.now() - startTime },
-			"HTML parsing completed",
-		);
-		return result;
+		return { text, links, errors };
 	}
 }

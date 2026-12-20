@@ -6,4 +6,5 @@ export interface ParserStrategy {
 export interface ParsedResults {
 	links: string[];
 	text: string;
+	errors: Error[];
 }

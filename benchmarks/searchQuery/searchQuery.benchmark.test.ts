@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { resolve } from "node:path";
-import { PlaywrightWebsiteFetcher } from "../../src";
+import { PlaywrightWebsiteFetcher, TesseractOCRClient } from "../../src";
+import { loadEnv } from "../../src/config";
 import { candidateQueryAddons } from "./candidateQueries";
 import {
 	createEmailGenerator,
@@ -18,11 +19,16 @@ describe("searchQuery benchmark", () => {
 	const matchedByQuery = new Map<string, number>();
 	const checkpointMap: Record<string, boolean> = {};
 	let fetcher: PlaywrightWebsiteFetcher | undefined;
+	let ocrClient: TesseractOCRClient | undefined;
 
 	beforeAll(async () => {
 		try {
 			hydrateCheckpointMap(checkpointMap, checkpointPath);
 			fetcher = await PlaywrightWebsiteFetcher.createFetcher({});
+			ocrClient = await TesseractOCRClient.create({
+				workerCap: 2,
+				cachePath: loadEnv().tesseractCachePath,
+			});
 			log(
 				`--------------------${new Date().toISOString()}--------------------`,
 				logPath,
@@ -39,7 +45,8 @@ describe("searchQuery benchmark", () => {
 		test.each([...goldenDataSet.entries()])(
 			"runs EmailGenerator for %s",
 			async (companyUrl: string, entry: GoldenEntry) => {
-				if (!fetcher) throw new Error("Benchmark fetcher was not initialized");
+				if (!fetcher || !ocrClient)
+					throw new Error("Benchmark dependencies were not initialized");
 				const key = `${queryAddon}-${companyUrl}`;
 				if (key in checkpointMap) {
 					if (checkpointMap[key]) {
@@ -53,7 +60,7 @@ describe("searchQuery benchmark", () => {
 				}
 
 				log(`Case Start: [${queryAddon}] [${companyUrl}]`, logPath);
-				const generator = createEmailGenerator(fetcher, {
+				const generator = createEmailGenerator(fetcher, ocrClient, {
 					webSearcherQueryAddons: [queryAddon],
 				});
 
@@ -119,6 +126,7 @@ describe("searchQuery benchmark", () => {
 				});
 			} finally {
 				await fetcher.close();
+				if (ocrClient) await ocrClient.shutdownScheduler();
 			}
 		}
 	});

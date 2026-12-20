@@ -1,3 +1,4 @@
+import { OCRExtractionConfig } from "../crawling";
 import { DomainFinderConfig } from "../domain";
 import type { InferredEmailConfidenceScorerConfig } from "../email-inference/InferredEmailConfidenceScorer";
 import type {
@@ -9,6 +10,11 @@ import { PatternFinderConfig } from "../patterns";
 export const webSearcherQueryAddons = ["contact filetype:pdf", "contact"];
 export const companyWebsiteCollectionConfig: CompanyWebsiteCollectionConfig = {
 	numPagesToCrawl: 20,
+};
+
+export const ocrPdfExtractionStrategyConfig: OCRExtractionConfig = {
+	maxTextDensity: 25,
+	minPassingConfidence: 70,
 };
 
 export const inferredEmailConfidenceScorerConfig: InferredEmailConfidenceScorerConfig =
@@ -39,4 +45,5 @@ export type Configurables = {
 	companyWebsiteCollectionConfig: CompanyWebsiteCollectionConfig;
 	webSearcherQueryAddons: string[];
 	webSearcherConfig: WebSearchCollectionConfig;
+	ocrPdfExtractionStrategyConfig: OCRExtractionConfig;
 };

@@ -97,6 +97,7 @@ describe("HTMLParserStrategy", () => {
 		expect(result).toEqual({
 			text: "\nContact jane@example.com\nContact\n\n",
 			links: ["/contact"],
+			errors: [],
 		});
 	});
 
@@ -105,6 +106,6 @@ describe("HTMLParserStrategy", () => {
 
 		const result = await strategy.parse(Buffer.alloc(0));
 
-		expect(result).toEqual({ text: "", links: [] });
+		expect(result).toEqual({ text: "", links: [], errors: [] });
 	});
 });

@@ -6,11 +6,16 @@ import {
 	EmailExtractor,
 	EmailPatternInferrer,
 	HTMLParserStrategy,
+	LinkExtractor,
+	OCRExtractionStrategy,
 	PDFParserStrategy,
 	PlaywrightWebsiteFetcher,
+	TesseractOCRClient,
 	TextChunker,
+	TextExtractionStrategy,
 	WebsiteEmailCrawler,
 } from "../../src";
+import { loadEnv, ocrPdfExtractionStrategyConfig } from "../../src/config";
 import { extractDomain } from "../../src/utils";
 import {
 	GoldenEntry,
@@ -36,6 +41,7 @@ const scrapeLimits = [7, 10];
 describe("homepage domain coverage benchmark", () => {
 	let fetcher: PlaywrightWebsiteFetcher | undefined;
 	let crawler: WebsiteEmailCrawler | undefined;
+	let ocrClient: TesseractOCRClient | undefined;
 	const checkpointMap: Record<string, boolean> = {};
 	const matchedByScrapeLimit = new Map<number, number>();
 
@@ -52,8 +58,21 @@ describe("homepage domain coverage benchmark", () => {
 		try {
 			hydrateCheckpointMap(checkpointMap, checkpointPath);
 			fetcher = await PlaywrightWebsiteFetcher.createFetcher({});
+			const linkExtractor = new LinkExtractor();
+			ocrClient = await TesseractOCRClient.create({
+				workerCap: 2,
+				cachePath: loadEnv().tesseractCachePath,
+			});
+			const pdfParserStrategy = new PDFParserStrategy(
+				new TextExtractionStrategy(linkExtractor),
+				new OCRExtractionStrategy(
+					ocrPdfExtractionStrategyConfig,
+					ocrClient,
+					linkExtractor,
+				),
+			);
 			crawler = new WebsiteEmailCrawler(
-				[new HTMLParserStrategy(), new PDFParserStrategy()],
+				[new HTMLParserStrategy(), pdfParserStrategy],
 				new EmailExtractor(new TextChunker(), new DocumentClamper()),
 				new EmailPatternInferrer(new TextChunker()),
 				fetcher,
@@ -167,6 +186,7 @@ describe("homepage domain coverage benchmark", () => {
 				});
 			} finally {
 				await fetcher.close();
+				if (ocrClient) await ocrClient.shutdownScheduler();
 			}
 		}
 	});

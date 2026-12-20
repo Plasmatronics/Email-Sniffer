@@ -10,6 +10,7 @@ export interface EnvConfig {
 	nodeEnv: string;
 	logLevel: string;
 	runLiveBenchmark: string;
+	tesseractCachePath: string;
 	smokeTestEmail?: string;
 	smokeTestUrl?: string;
 	smokeTestFirstName?: string;
@@ -29,6 +30,7 @@ export function loadEnv(): Readonly<EnvConfig> {
 		SMOKE_TEST_URL: smokeTestUrl,
 		SMOKE_TEST_FIRST_NAME: smokeTestFirstName,
 		SMOKE_TEST_LAST_NAME: smokeTestLastName,
+		TESSERACT_CACHE_PATH: tesseractCachePath,
 	} = process.env;
 
 	if (!fromEmail)
@@ -40,6 +42,8 @@ export function loadEnv(): Readonly<EnvConfig> {
 	if (!apiKey)
 		throw new Error("Missing configuration variable for SERP_API_KEY");
 	if (!nodeEnv) throw new Error("Missing configuration variable for NODE_ENV");
+	if (!tesseractCachePath)
+		throw new Error("Missing configuration variable for TESSERACT_CACHE_PATH");
 
 	const serverPortNumber = Number(serverPort);
 	if (
@@ -62,5 +66,6 @@ export function loadEnv(): Readonly<EnvConfig> {
 		smokeTestLastName,
 		logLevel: logLevel ?? "info",
 		runLiveBenchmark: runLiveBenchmark ?? "false",
+		tesseractCachePath,
 	});
 }

@@ -21,6 +21,10 @@ import {
 	WebSearchCollector,
 	WebSearcher,
 	WebsiteEmailCrawler,
+	LinkExtractor,
+	OCRExtractionStrategy,
+	TesseractOCRClient,
+	TextExtractionStrategy,
 } from "../../src";
 import {
 	companyWebsiteCollectionConfig,
@@ -28,6 +32,7 @@ import {
 	domainFinderConfig,
 	inferredEmailConfidenceScorerConfig,
 	loadEnv,
+	ocrPdfExtractionStrategyConfig,
 	patternFinderConfig,
 	webSearcherConfig,
 	webSearcherQueryAddons,
@@ -35,12 +40,27 @@ import {
 
 const { fromEmail, ehloHostName, apiKey } = loadEnv();
 
-export function createEmailGenerator(
+export const createEmailGenerator = (
 	fetcher: PlaywrightWebsiteFetcher,
+	ocrClient: TesseractOCRClient,
 	configurables: Partial<Configurables>,
-): EmailGenerator {
+): EmailGenerator => {
+	const linkExtractor = new LinkExtractor();
+	const ocrPdfExtractionStrategy = new OCRExtractionStrategy(
+		configurables.ocrPdfExtractionStrategyConfig ??
+			ocrPdfExtractionStrategyConfig,
+		ocrClient,
+		linkExtractor,
+	);
+	const textPdfExtractionStrategy = new TextExtractionStrategy(linkExtractor);
 	const websiteEmailCrawler = new WebsiteEmailCrawler(
-		[new HTMLParserStrategy(), new PDFParserStrategy()],
+		[
+			new HTMLParserStrategy(),
+			new PDFParserStrategy(
+				textPdfExtractionStrategy,
+				ocrPdfExtractionStrategy,
+			),
+		],
 		new EmailExtractor(new TextChunker(), new DocumentClamper()),
 		new EmailPatternInferrer(new TextChunker()),
 		fetcher,
@@ -92,4 +112,4 @@ export function createEmailGenerator(
 	);
 
 	return new EmailGenerator(domainFinder, patternFinder);
-}
+};

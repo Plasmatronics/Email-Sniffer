@@ -143,9 +143,7 @@ export class BrowserFetchStrategy extends FetchStrategy<Response> {
 		return {
 			body,
 			contentType:
-				documentType === "pdf"
-					? "application/pdf"
-					: normalizedContentType,
+				documentType === "pdf" ? "application/pdf" : normalizedContentType,
 			documentType,
 		};
 	}

@@ -8,16 +8,21 @@ import {
 	EmailPatternInferrer,
 	generateEmailLocalPartMap,
 	HTMLParserStrategy,
+	LinkExtractor,
+	OCRExtractionStrategy,
 	PDFParserStrategy,
 	PlaywrightWebsiteFetcher,
 	SerpClient,
+	TesseractOCRClient,
 	TextChunker,
+	TextExtractionStrategy,
 	WebSearcher,
 	WebSearchResult,
 	WebsiteEmailCrawler,
 } from "../../src";
 import {
 	loadEnv,
+	ocrPdfExtractionStrategyConfig,
 	webSearcherConfig,
 	webSearcherQueryAddons,
 } from "../../src/config";
@@ -37,15 +42,30 @@ const checkpointParam = "numFindableEmails";
 describe("numFindableEmails benchmark", () => {
 	let fetcher: PlaywrightWebsiteFetcher | undefined;
 	let webSearcher: WebSearcher | undefined;
+	let pdfParserStrategy: PDFParserStrategy | undefined;
+	let ocrClient: TesseractOCRClient | undefined;
 	let findableCases = 0;
 	const checkpointMap: Record<string, boolean> = {};
 
 	beforeAll(async () => {
 		hydrateCheckpointMap(checkpointMap, checkpointPath);
-		const { apiKey } = loadEnv();
+		const { apiKey, tesseractCachePath } = loadEnv();
 		if (!apiKey) throw new Error("SERP_API_KEY is required");
 
 		fetcher = await PlaywrightWebsiteFetcher.createFetcher({});
+		const linkExtractor = new LinkExtractor();
+		ocrClient = await TesseractOCRClient.create({
+			workerCap: 2,
+			cachePath: tesseractCachePath,
+		});
+		pdfParserStrategy = new PDFParserStrategy(
+			new TextExtractionStrategy(linkExtractor),
+			new OCRExtractionStrategy(
+				ocrPdfExtractionStrategyConfig,
+				ocrClient,
+				linkExtractor,
+			),
+		);
 		webSearcher = new WebSearcher(new SerpClient(apiKey), {
 			queryAddons: webSearcherQueryAddons,
 		});
@@ -58,7 +78,7 @@ describe("numFindableEmails benchmark", () => {
 	test.each([...goldenDataSet.entries()])(
 		"finds emails for %s",
 		async (companyUrl: string, entry: GoldenEntry) => {
-			if (!fetcher || !webSearcher)
+			if (!fetcher || !webSearcher || !pdfParserStrategy)
 				throw new Error("numFindableEmails dependencies were not initialized");
 
 			const checkpointKey = `${checkpointParam}-${companyUrl}`;
@@ -88,7 +108,7 @@ describe("numFindableEmails benchmark", () => {
 				webSearcherConfig.numPagesToSearch,
 			);
 			const crawler = new WebsiteEmailCrawler(
-				[new HTMLParserStrategy(), new PDFParserStrategy()],
+				[new HTMLParserStrategy(), pdfParserStrategy],
 				new EmailExtractor(new TextChunker(), new DocumentClamper()),
 				new EmailPatternInferrer(new TextChunker()),
 				fetcher,
@@ -148,6 +168,7 @@ describe("numFindableEmails benchmark", () => {
 		log(message, logPath);
 		console.info(message);
 		if (fetcher) await fetcher.close();
+		if (ocrClient) await ocrClient.shutdownScheduler();
 	});
 });
 

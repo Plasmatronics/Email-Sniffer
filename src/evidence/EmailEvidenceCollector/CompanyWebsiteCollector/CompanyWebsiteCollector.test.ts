@@ -7,6 +7,7 @@ import {
 import { DocumentClamper } from "../../../processing/DocumentClamper";
 import { EmailExtractor } from "../../../processing/EmailExtractor";
 import { EmailPatternInferrer } from "../../../patterns/EmailPatternInferrer";
+import { SlidingWindowPatternInferenceStrategy } from "../../../patterns/EmailPatternInferrer/patternInferenceStrategy";
 import { TextChunker } from "../../../processing/TextChunker";
 import { WebsiteEmailCrawler } from "../../../crawling/WebsiteEmailCrawler";
 import {
@@ -23,7 +24,9 @@ function createCollector() {
 	const websiteCrawler = new WebsiteEmailCrawler(
 		[],
 		new EmailExtractor(new TextChunker(), new DocumentClamper()),
-		new EmailPatternInferrer(new TextChunker()),
+		new EmailPatternInferrer(new TextChunker(), [
+			new SlidingWindowPatternInferenceStrategy(),
+		]),
 		{ fetch: vi.fn() } as WebsiteFetcher,
 	);
 	const domainConfidenceScorer = new DomainConfidenceScorer();

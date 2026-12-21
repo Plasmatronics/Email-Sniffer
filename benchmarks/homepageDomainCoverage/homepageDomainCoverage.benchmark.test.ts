@@ -10,6 +10,7 @@ import {
 	OCRExtractionStrategy,
 	PDFParserStrategy,
 	PlaywrightWebsiteFetcher,
+	SlidingWindowPatternInferenceStrategy,
 	TesseractOCRClient,
 	TextChunker,
 	TextExtractionStrategy,
@@ -74,7 +75,9 @@ describe("homepage domain coverage benchmark", () => {
 			crawler = new WebsiteEmailCrawler(
 				[new HTMLParserStrategy(), pdfParserStrategy],
 				new EmailExtractor(new TextChunker(), new DocumentClamper()),
-				new EmailPatternInferrer(new TextChunker()),
+				new EmailPatternInferrer(new TextChunker(), [
+					new SlidingWindowPatternInferenceStrategy(),
+				]),
 				fetcher,
 			);
 			log(

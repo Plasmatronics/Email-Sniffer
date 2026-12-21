@@ -3,6 +3,7 @@ import { EmailPattern } from "../emailPatterns";
 import type { ExtractedEmail } from "../../processing/EmailExtractor";
 import { TextChunker } from "../../processing/TextChunker";
 import { EmailPatternInferrer } from "./EmailPatternInferrer";
+import { SlidingWindowPatternInferenceStrategy } from "./patternInferenceStrategy";
 
 const PATTERN_CASES = [
 	{
@@ -79,7 +80,9 @@ const PATTERN_CASES = [
 
 describe("EmailPatternInferrer", () => {
 	function createInferrer(): EmailPatternInferrer {
-		return new EmailPatternInferrer(new TextChunker());
+		return new EmailPatternInferrer(new TextChunker(), [
+			new SlidingWindowPatternInferenceStrategy(),
+		]);
 	}
 
 	function createExtraction(

@@ -4,6 +4,7 @@ import { PlaywrightWebsiteFetcher } from "../WebsiteFetcher";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { EmailExtractor } from "../../processing/EmailExtractor";
 import { EmailPatternInferrer } from "../../patterns/EmailPatternInferrer";
+import { SlidingWindowPatternInferenceStrategy } from "../../patterns/EmailPatternInferrer/patternInferenceStrategy";
 import { EmailPattern } from "../../patterns/emailPatterns";
 import { TextChunker } from "../../processing/TextChunker";
 import { HTMLParserStrategy } from "../parsers";
@@ -64,7 +65,9 @@ describe("WebsiteEmailCrawler integration", () => {
 		const crawler = new WebsiteEmailCrawler(
 			[new HTMLParserStrategy()],
 			new EmailExtractor(new TextChunker(), new DocumentClamper()),
-			new EmailPatternInferrer(new TextChunker()),
+			new EmailPatternInferrer(new TextChunker(), [
+				new SlidingWindowPatternInferenceStrategy(),
+			]),
 			websiteFetcher,
 		);
 

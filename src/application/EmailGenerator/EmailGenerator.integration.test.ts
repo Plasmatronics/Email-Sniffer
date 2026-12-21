@@ -25,6 +25,7 @@ import { SerpClient, TesseractOCRClient } from "../../integrations";
 import { DocumentClamper } from "../../processing/DocumentClamper";
 import { EmailExtractor } from "../../processing/EmailExtractor";
 import { TextChunker } from "../../processing/TextChunker";
+import { SlidingWindowPatternInferenceStrategy } from "../../patterns/EmailPatternInferrer/patternInferenceStrategy";
 import { WebSearcher } from "../../search/WebSearcher";
 import { MXRecordRetriever } from "../../verification/MXRecordRetriever";
 import { SMTPVerifier } from "../../verification/SMTPVerifier";
@@ -89,7 +90,9 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 				),
 			],
 			new EmailExtractor(new TextChunker(), new DocumentClamper()),
-			new EmailPatternInferrer(new TextChunker()),
+			new EmailPatternInferrer(new TextChunker(), [
+				new SlidingWindowPatternInferenceStrategy(),
+			]),
 			websiteFetcher,
 		);
 		const domainConfidenceScorer = new DomainConfidenceScorer();

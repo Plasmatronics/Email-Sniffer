@@ -3,6 +3,7 @@ import { DocumentClamper } from "../../processing/DocumentClamper";
 import { EmailExtractor } from "../../processing/EmailExtractor";
 import { TextChunker } from "../../processing/TextChunker";
 import { EmailPatternInferrer } from "../../patterns/EmailPatternInferrer";
+import { SlidingWindowPatternInferenceStrategy } from "../../patterns/EmailPatternInferrer/patternInferenceStrategy";
 import type { ParserStrategy } from "../parsers";
 import {
 	DEFAULT_WEBSITE_FETCHER_CONFIG,
@@ -52,7 +53,9 @@ describe("WebsiteEmailCrawler", () => {
 		return new WebsiteEmailCrawler(
 			[strategy],
 			new EmailExtractor(new TextChunker(), new DocumentClamper()),
-			new EmailPatternInferrer(new TextChunker()),
+			new EmailPatternInferrer(new TextChunker(), [
+				new SlidingWindowPatternInferenceStrategy(),
+			]),
 			{ fetch } as WebsiteFetcher,
 		);
 	}
@@ -63,7 +66,7 @@ describe("WebsiteEmailCrawler", () => {
 		parse.mockReset();
 		fetch.mockResolvedValue(createResponse());
 		supports.mockReturnValue(true);
-		parse.mockResolvedValue({ links: [], text: "" });
+		parse.mockResolvedValue({ links: [], text: "", errors: [] });
 		vi.spyOn(console, "warn").mockImplementation(() => {});
 	});
 
@@ -71,6 +74,7 @@ describe("WebsiteEmailCrawler", () => {
 		parse.mockResolvedValue({
 			links: ["mailto:alice.brown%40example.com?subject=Hello"],
 			text: "Contact Alice Brown at alice.brown@example.com",
+			errors: [],
 		});
 		const crawler = createCrawler();
 
@@ -89,6 +93,7 @@ describe("WebsiteEmailCrawler", () => {
 		parse.mockResolvedValue({
 			links: [],
 			text: "Please email privacy@example.com",
+			errors: [],
 		});
 		const crawler = createCrawler();
 
@@ -116,8 +121,9 @@ describe("WebsiteEmailCrawler", () => {
 					" ",
 				],
 				text: "",
+				errors: [],
 			})
-			.mockResolvedValue({ links: [], text: "" });
+			.mockResolvedValue({ links: [], text: "", errors: [] });
 		const crawler = createCrawler();
 
 		await crawler.crawl(SEED_URL, crawlConfig(5));
@@ -133,8 +139,9 @@ describe("WebsiteEmailCrawler", () => {
 			.mockResolvedValueOnce({
 				links: ["https://www.example.com/privacy"],
 				text: "",
+				errors: [],
 			})
-			.mockResolvedValue({ links: [], text: "" });
+			.mockResolvedValue({ links: [], text: "", errors: [] });
 		const crawler = createCrawler();
 
 		await crawler.crawl(SEED_URL, crawlConfig(2));
@@ -150,8 +157,9 @@ describe("WebsiteEmailCrawler", () => {
 			.mockResolvedValueOnce({
 				links: ["/en/about", "/ru/about", "/about?lang=en"],
 				text: "",
+				errors: [],
 			})
-			.mockResolvedValue({ links: [], text: "" });
+			.mockResolvedValue({ links: [], text: "", errors: [] });
 		const crawler = createCrawler();
 
 		await crawler.crawl(SEED_URL, crawlConfig(5));
@@ -171,8 +179,9 @@ describe("WebsiteEmailCrawler", () => {
 					"/global/zh-tw/privacy/overview/",
 				],
 				text: "",
+				errors: [],
 			})
-			.mockResolvedValue({ links: [], text: "" });
+			.mockResolvedValue({ links: [], text: "", errors: [] });
 		const crawler = createCrawler();
 
 		await crawler.crawl(SEED_URL, crawlConfig(5));
@@ -188,8 +197,9 @@ describe("WebsiteEmailCrawler", () => {
 			.mockResolvedValueOnce({
 				links: ["/news", "/contact", "/about"],
 				text: "",
+				errors: [],
 			})
-			.mockResolvedValue({ links: [], text: "" });
+			.mockResolvedValue({ links: [], text: "", errors: [] });
 		const crawler = createCrawler();
 
 		await crawler.crawl(SEED_URL, crawlConfig(4));
@@ -215,7 +225,7 @@ describe("WebsiteEmailCrawler", () => {
 			const currentUrl = new URL(content.toString());
 			const page = Number(currentUrl.pathname.slice(1) || 0);
 
-			return { links: [`/${page + 1}`], text: "" };
+			return { links: [`/${page + 1}`], text: "", errors: [] };
 		});
 		const crawler = createCrawler();
 
@@ -291,6 +301,7 @@ describe("WebsiteEmailCrawler", () => {
 		parse.mockResolvedValueOnce({
 			links: Array.from({ length: 100 }, (_, index) => `/page-${index}`),
 			text: "",
+			errors: [],
 		});
 		const crawler = createCrawler();
 

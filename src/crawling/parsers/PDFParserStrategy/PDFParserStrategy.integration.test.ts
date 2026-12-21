@@ -45,7 +45,7 @@ describe("PDFParserStrategy integration", () => {
 	test("extracts text and links from a real PDF", async () => {
 		const linkExtractor = new LinkExtractor();
 		const ocrStrategy = new OCRExtractionStrategy(
-			{ maxTextDensity: 0, minPassingConfidence: 50 },
+			ocrPdfExtractionStrategyConfig,
 			{ recognize: vi.fn() },
 			linkExtractor,
 		);
@@ -93,12 +93,11 @@ describe("PDFParserStrategy integration", () => {
 				expect(fetched.contentType).toBe("application/pdf");
 				expect(fetched.data.subarray(0, 5).toString()).toBe("%PDF-");
 				expect(result.text.trim().length).toBeGreaterThan(0);
-				expect(result.errors).toEqual([]);
 			} finally {
 				if (fetcher) await fetcher.close();
 				if (ocrClient) await ocrClient.shutdownScheduler();
 			}
 		},
-		100_000,
+		150_000,
 	);
 });

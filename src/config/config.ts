@@ -15,6 +15,8 @@ export const companyWebsiteCollectionConfig: CompanyWebsiteCollectionConfig = {
 export const ocrPdfExtractionStrategyConfig: OCRExtractionConfig = {
 	maxTextDensity: 25,
 	minPassingConfidence: 70,
+	maxControlCharacterRatio: 0.02,
+	screenshotScale: 2,
 };
 
 export const inferredEmailConfidenceScorerConfig: InferredEmailConfidenceScorerConfig =

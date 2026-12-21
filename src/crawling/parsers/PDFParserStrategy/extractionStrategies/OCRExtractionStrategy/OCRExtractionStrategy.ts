@@ -10,7 +10,11 @@ import { LinkExtractor } from "../../../../../processing";
 export interface OCRExtractionConfig {
 	maxTextDensity: number;
 	minPassingConfidence: number;
+	maxControlCharacterRatio: number;
+	screenshotScale: number;
 }
+
+const SUSPICIOUS_CONTROL_CHAR_REGEX = /[\x00-\x08\x0E-\x1F\x7F-\x9F]/g;
 
 export class OCRExtractionStrategy implements PDFExtractionStrategy {
 	constructor(
@@ -25,7 +29,10 @@ export class OCRExtractionStrategy implements PDFExtractionStrategy {
 	}
 
 	supports(text: string): boolean {
-		return text.length <= this.config.maxTextDensity;
+		return (
+			text.length <= this.config.maxTextDensity ||
+			this.getControlCharacterRatio(text) > this.config.maxControlCharacterRatio
+		);
 	}
 
 	async extract(input: PDFExtractable): Promise<PDFExtraction> {
@@ -37,7 +44,10 @@ export class OCRExtractionStrategy implements PDFExtractionStrategy {
 			const { links, pageNumber, renderPage } = input;
 			const linksSet = new Set<string>(links);
 
-			const renderResults = await renderPage(pageNumber);
+			const renderResults = await renderPage(
+				pageNumber,
+				this.config.screenshotScale,
+			);
 			const { text, confidence } =
 				await this.ocrClient.recognize(renderResults);
 			if (confidence < this.config.minPassingConfidence)
@@ -63,5 +73,12 @@ export class OCRExtractionStrategy implements PDFExtractionStrategy {
 	private validateConfidenceCap(confidence: number): void {
 		if (Number.isNaN(confidence) || confidence < 0 || confidence > 100)
 			throw new Error("Invalid configurable confidence cap");
+	}
+
+	private getControlCharacterRatio(text: string): number {
+		if (!text.length) return 0;
+
+		const controlCharacters = text.match(SUSPICIOUS_CONTROL_CHAR_REGEX) ?? [];
+		return controlCharacters.length / text.length;
 	}
 }

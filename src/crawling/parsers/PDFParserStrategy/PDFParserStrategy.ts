@@ -23,11 +23,15 @@ export class PDFParserStrategy implements ParserStrategy {
 
 	async parse(content: Buffer): Promise<ParsedResults> {
 		const parser = new PDFParse({ data: content });
-		const renderPage = async (pageNumber: number): Promise<Buffer> => {
+		const renderPage = async (
+			pageNumber: number,
+			scale: number,
+		): Promise<Buffer> => {
 			const result = await parser.getScreenshot({
 				partial: [pageNumber],
 				imageBuffer: true,
 				imageDataUrl: false,
+				scale: scale,
 			});
 
 			return Buffer.from(result.pages[0].data);

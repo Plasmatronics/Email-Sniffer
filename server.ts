@@ -38,6 +38,7 @@ import {
 	OCRExtractionStrategy,
 	TesseractOCRClient,
 	TextExtractionStrategy,
+	SlidingWindowPatternInferenceStrategy,
 } from "./src";
 
 const {
@@ -91,7 +92,9 @@ const websiteCrawler = new WebsiteEmailCrawler(
 		new PDFParserStrategy(textPdfExtractionStrategy, ocrPdfExtractionStrategy),
 	],
 	new EmailExtractor(new TextChunker(), new DocumentClamper()),
-	new EmailPatternInferrer(new TextChunker()),
+	new EmailPatternInferrer(new TextChunker(), [
+		new SlidingWindowPatternInferenceStrategy(),
+	]),
 	websiteFetcher,
 );
 const domainConfidenceScorer = new DomainConfidenceScorer();

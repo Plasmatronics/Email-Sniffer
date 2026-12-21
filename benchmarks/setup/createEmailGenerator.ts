@@ -25,6 +25,7 @@ import {
 	OCRExtractionStrategy,
 	TesseractOCRClient,
 	TextExtractionStrategy,
+	SlidingWindowPatternInferenceStrategy,
 } from "../../src";
 import {
 	companyWebsiteCollectionConfig,
@@ -62,7 +63,9 @@ export const createEmailGenerator = (
 			),
 		],
 		new EmailExtractor(new TextChunker(), new DocumentClamper()),
-		new EmailPatternInferrer(new TextChunker()),
+		new EmailPatternInferrer(new TextChunker(), [
+			new SlidingWindowPatternInferenceStrategy(),
+		]),
 		fetcher,
 	);
 	const mxRecordRetriever = new MXRecordRetriever();

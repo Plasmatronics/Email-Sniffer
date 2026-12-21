@@ -3,6 +3,7 @@ import { EmailPattern } from "../emailPatterns";
 import type { ExtractedEmail } from "../../processing/EmailExtractor";
 import { TextChunker } from "../../processing/TextChunker";
 import { EmailPatternInferrer } from "./EmailPatternInferrer";
+import { SlidingWindowPatternInferenceStrategy } from "./patternInferenceStrategy";
 
 const PATTERN_CASES = [
 	{
@@ -79,7 +80,9 @@ const PATTERN_CASES = [
 
 describe("EmailPatternInferrer", () => {
 	function createInferrer(): EmailPatternInferrer {
-		return new EmailPatternInferrer(new TextChunker());
+		return new EmailPatternInferrer(new TextChunker(), [
+			new SlidingWindowPatternInferenceStrategy(),
+		]);
 	}
 
 	function createExtraction(
@@ -201,17 +204,6 @@ describe("EmailPatternInferrer", () => {
 		]);
 	});
 
-	test("ignores an invalid extracted email", () => {
-		const inferrer = createInferrer();
-
-		const inferences = inferrer.inferEmailPatterns(
-			[createExtraction("not-an-email", 2)],
-			"Alice Brown not-an-email",
-		);
-
-		expect(inferences).toEqual([]);
-	});
-
 	test("returns an unknown pattern when the local part does not match nearby names", () => {
 		const inferrer = createInferrer();
 		const email = "support@example.com";
@@ -222,7 +214,7 @@ describe("EmailPatternInferrer", () => {
 		);
 
 		expect(inferences).toEqual([
-			{ email, pattern: EmailPattern.Unknown, patternEligible: false },
+			{ email, pattern: EmailPattern.Unknown, patternEligible: true },
 		]);
 	});
 

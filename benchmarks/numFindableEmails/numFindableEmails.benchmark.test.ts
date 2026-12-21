@@ -13,6 +13,7 @@ import {
 	PDFParserStrategy,
 	PlaywrightWebsiteFetcher,
 	SerpClient,
+	SlidingWindowPatternInferenceStrategy,
 	TesseractOCRClient,
 	TextChunker,
 	TextExtractionStrategy,
@@ -110,7 +111,9 @@ describe("numFindableEmails benchmark", () => {
 			const crawler = new WebsiteEmailCrawler(
 				[new HTMLParserStrategy(), pdfParserStrategy],
 				new EmailExtractor(new TextChunker(), new DocumentClamper()),
-				new EmailPatternInferrer(new TextChunker()),
+				new EmailPatternInferrer(new TextChunker(), [
+					new SlidingWindowPatternInferenceStrategy(),
+				]),
 				fetcher,
 			);
 

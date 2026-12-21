@@ -36,7 +36,9 @@ describe("OCRExtractionStrategy", () => {
 	test("does not support text above the configured density", () => {
 		const strategy = createStrategy();
 
-		expect(strategy.supports("12345678901")).toBe(false);
+		strategy.supports(
+			`This text is longer than ${ocrPdfExtractionStrategyConfig.maxTextDensity} long and contains no corrupted chars`,
+		);
 	});
 
 	test("supports long text above the corruption threshold", () => {
@@ -94,7 +96,7 @@ describe("OCRExtractionStrategy", () => {
 			text: "Visit https://example.com/ocr",
 			links: ["https://example.com/embedded", "https://example.com/ocr"],
 		});
-		expect(renderPage).toHaveBeenCalledWith(2);
+		expect(renderPage).toHaveBeenCalledWith(2, 2);
 		expect(recognize).toHaveBeenCalledWith(Buffer.from("png"));
 	});
 

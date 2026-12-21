@@ -36,9 +36,11 @@ describe("OCRExtractionStrategy", () => {
 	test("does not support text above the configured density", () => {
 		const strategy = createStrategy();
 
-		strategy.supports(
-			`This text is longer than ${ocrPdfExtractionStrategyConfig.maxTextDensity} long and contains no corrupted chars`,
-		);
+		expect(
+			strategy.supports(
+				`This text is longer than ${ocrPdfExtractionStrategyConfig.maxTextDensity} long and contains no corrupted chars`,
+			),
+		).toBe(false);
 	});
 
 	test("supports long text above the corruption threshold", () => {

@@ -32,7 +32,7 @@ export class EmailPatternInferrer {
 
 		for (const emailExtraction of extractedEmails) {
 			const inferrence = this.findPattern(emailExtraction, chunkedDocument);
-			inferredEmailsAndPatterns.push(inferrence);
+			if (inferrence) inferredEmailsAndPatterns.push(inferrence);
 		}
 
 		childLogger.debug(
@@ -48,13 +48,17 @@ export class EmailPatternInferrer {
 	private findPattern(
 		emailExtraction: ExtractedEmail,
 		chunkedDocument: string[],
-	): PatternInference {
+	): PatternInference | undefined {
+		const { email, patternEligible } = emailExtraction;
+		const emailLocalPart = extractLocalPart(email);
+		if (!emailLocalPart) return undefined;
+
 		const fallbackInference: PatternInference = {
-			patternEligible: emailExtraction.patternEligible,
+			patternEligible: patternEligible,
 			pattern: EmailPattern.Unknown,
-			email: emailExtraction.email,
+			email,
 		};
-		if (!emailExtraction.patternEligible) return fallbackInference;
+		if (!patternEligible) return fallbackInference;
 
 		for (const strategy of this.patternInferenceStrategies) {
 			const inference = strategy.findPattern({

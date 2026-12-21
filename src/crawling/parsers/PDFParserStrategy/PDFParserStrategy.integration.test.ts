@@ -65,22 +65,25 @@ describe("PDFParserStrategy integration", () => {
 		"fetches and processes a live PDF with pdf-parse",
 		async () => {
 			const linkExtractor = new LinkExtractor();
-			const ocrClient = await TesseractOCRClient.create({
-				workerCap: 1,
-				cachePath: ".cache/tesseract",
-			});
-			const fetcher = await PlaywrightWebsiteFetcher.createFetcher({
-				headless: true,
-			});
-			const ocrStrategy = new OCRExtractionStrategy(
-				ocrPdfExtractionStrategyConfig,
-				ocrClient,
-				linkExtractor,
-			);
 			const textStrategy = new TextExtractionStrategy(linkExtractor);
-			const strategy = new PDFParserStrategy(textStrategy, ocrStrategy);
+			let fetcher: PlaywrightWebsiteFetcher | undefined = undefined;
+			let ocrClient: TesseractOCRClient | undefined = undefined;
 
 			try {
+				ocrClient = await TesseractOCRClient.create({
+					workerCap: 1,
+					cachePath: ".cache/tesseract",
+				});
+				fetcher = await PlaywrightWebsiteFetcher.createFetcher({
+					headless: true,
+				});
+
+				const ocrStrategy = new OCRExtractionStrategy(
+					ocrPdfExtractionStrategyConfig,
+					ocrClient,
+					linkExtractor,
+				);
+				const strategy = new PDFParserStrategy(textStrategy, ocrStrategy);
 				const fetched = await fetcher.fetch(pdfParserSmokeTestLiveUrl!, {
 					...DEFAULT_WEBSITE_FETCHER_CONFIG,
 					timeout: 15_000,
@@ -92,8 +95,8 @@ describe("PDFParserStrategy integration", () => {
 				expect(result.text.trim().length).toBeGreaterThan(0);
 				expect(result.errors).toEqual([]);
 			} finally {
-				await fetcher.close();
-				await ocrClient.shutdownScheduler();
+				if (fetcher) await fetcher.close();
+				if (ocrClient) await ocrClient.shutdownScheduler();
 			}
 		},
 		100_000,

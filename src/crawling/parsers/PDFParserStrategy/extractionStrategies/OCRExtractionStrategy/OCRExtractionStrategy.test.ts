@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { LinkExtractor } from "../../../../../processing";
 import type { PDFPageContext } from "../PDFExtractionStrategy.types";
 import { OCRExtractionStrategy } from "./OCRExtractionStrategy";
+import { ocrPdfExtractionStrategyConfig } from "../../../../../config";
 
 const createContext = (
 	overrides: Partial<PDFPageContext> = {},
@@ -20,7 +21,7 @@ const createStrategy = (
 	linkExtractor = { extractLinks: vi.fn().mockReturnValue([]) },
 ) =>
 	new OCRExtractionStrategy(
-		{ maxTextDensity: 10, minPassingConfidence: 50 },
+		ocrPdfExtractionStrategyConfig,
 		ocrClient,
 		linkExtractor as unknown as LinkExtractor,
 	);
@@ -36,6 +37,30 @@ describe("OCRExtractionStrategy", () => {
 		const strategy = createStrategy();
 
 		expect(strategy.supports("12345678901")).toBe(false);
+	});
+
+	test("supports long text above the corruption threshold", () => {
+		const strategy = createStrategy();
+		const controlCharacters = String.fromCharCode(0).repeat(3);
+
+		expect(strategy.supports(`${controlCharacters}${"a".repeat(97)}`)).toBe(
+			true,
+		);
+	});
+
+	test("does not support text at the corruption threshold", () => {
+		const strategy = createStrategy();
+		const controlCharacters = String.fromCharCode(0).repeat(2);
+
+		expect(strategy.supports(`${controlCharacters}${"a".repeat(98)}`)).toBe(
+			false,
+		);
+	});
+
+	test("does not count whitespace as corruption", () => {
+		const strategy = createStrategy();
+
+		expect(strategy.supports(`${" \n".repeat(50)}a`)).toBe(false);
 	});
 
 	test("prepares OCR input with the page renderer", () => {
@@ -87,7 +112,7 @@ describe("OCRExtractionStrategy", () => {
 
 	test("rejects an invalid confidence configuration", async () => {
 		const strategy = new OCRExtractionStrategy(
-			{ maxTextDensity: 10, minPassingConfidence: 101 },
+			{ ...ocrPdfExtractionStrategyConfig, minPassingConfidence: 101 },
 			{ recognize: vi.fn() },
 			new LinkExtractor(),
 		);

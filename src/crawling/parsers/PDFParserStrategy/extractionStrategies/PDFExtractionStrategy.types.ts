@@ -1,4 +1,3 @@
-import { PDFParse } from "pdf-parse";
 import { ParsedResults } from "../../parserStrategy.types";
 
 export interface TextPageInput {
@@ -7,7 +6,10 @@ export interface TextPageInput {
 	links: readonly string[];
 }
 
-export type PageRenderer = (pageNumber: number) => Promise<Buffer>;
+export type PageRenderer = (
+	pageNumber: number,
+	scale: number,
+) => Promise<Buffer>;
 
 export interface OCRPageInput {
 	type: "ocr";

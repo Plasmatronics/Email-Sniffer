@@ -78,6 +78,32 @@ describe("SlidingWindowPatternInferenceStrategy", () => {
 		expect(result?.pattern).toBe(EmailPattern.FirstNameDotLastName);
 	});
 
+	test("prioritizes the closest document-order pair over a preceding title", () => {
+		const email = "vivek@example.com";
+		const strategy = new SlidingWindowPatternInferenceStrategy();
+
+		const result = strategy.findPattern(
+			createContext(email, ["Applicant:", "Vivek", "Anand", email], 3),
+		);
+
+		expect(result).toEqual({
+			email,
+			pattern: EmailPattern.FirstName,
+			patternEligible: true,
+		});
+	});
+
+	test("preserves non-adjacent name candidates for middle names", () => {
+		const email = "vivek.anand@example.com";
+		const strategy = new SlidingWindowPatternInferenceStrategy();
+
+		const result = strategy.findPattern(
+			createContext(email, ["Vivek", "Kumar", "Anand", email], 3),
+		);
+
+		expect(result?.pattern).toBe(EmailPattern.FirstNameDotLastName);
+	});
+
 	test("expands the forward window until it finds a name", () => {
 		const email = "alice.brown@example.com";
 		const strategy = new SlidingWindowPatternInferenceStrategy();
@@ -128,17 +154,13 @@ describe("SlidingWindowPatternInferenceStrategy", () => {
 		});
 	});
 
-	test("returns unknown for a valid email with no matching nearby name", () => {
+	test("returns no inference for a valid email with no matching nearby name", () => {
 		const email = "support@example.com";
 		const strategy = new SlidingWindowPatternInferenceStrategy();
 
 		const result = strategy.findPattern(createContext(email));
 
-		expect(result).toEqual({
-			email,
-			pattern: EmailPattern.Unknown,
-			patternEligible: false,
-		});
+		expect(result).toBeUndefined();
 	});
 
 	test("returns unknown for an ineligible email", () => {

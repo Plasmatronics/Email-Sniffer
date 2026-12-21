@@ -34,6 +34,7 @@ export class SlidingWindowPatternInferenceStrategy implements PatternInferenceSt
 			if (backwardL >= 0) {
 				for (const [firstName, lastName] of this.getNameCandidates(
 					chunkedDocument.slice(backwardL, backwardR + 1),
+					"backward",
 				)) {
 					const pattern = this.retrieveCorrectPattern(
 						firstName,
@@ -50,6 +51,7 @@ export class SlidingWindowPatternInferenceStrategy implements PatternInferenceSt
 			if (forwardR < n) {
 				for (const [firstName, lastName] of this.getNameCandidates(
 					chunkedDocument.slice(forwardL, forwardR + 1),
+					"forward",
 				)) {
 					const pattern = this.retrieveCorrectPattern(
 						firstName,
@@ -64,10 +66,13 @@ export class SlidingWindowPatternInferenceStrategy implements PatternInferenceSt
 			}
 		}
 
-		return { pattern: EmailPattern.Unknown, email, patternEligible: false };
+		return undefined;
 	}
 
-	private getNameCandidates(words: string[]): [string, string][] {
+	private getNameCandidates(
+		words: string[],
+		direction: "backward" | "forward",
+	): [string, string][] {
 		const cleanedWords = words
 			.map((word) =>
 				word
@@ -78,34 +83,43 @@ export class SlidingWindowPatternInferenceStrategy implements PatternInferenceSt
 			)
 			.filter(Boolean);
 
-		const NUM_WORDS_IN_NAME = 2;
-		const seen = new Set<number>();
+		const candidatePairs: Array<{
+			firstIndex: number;
+			secondIndex: number;
+			span: number;
+		}> = [];
 
-		const allPermutations: Array<[string, string]> = [];
-		const curPermutation: string[] = [];
-
-		const dfs = (): void => {
-			if (curPermutation.length === NUM_WORDS_IN_NAME) {
-				allPermutations.push([...curPermutation] as [string, string]);
-				return;
+		for (let firstIndex = 0; firstIndex < cleanedWords.length; firstIndex++) {
+			for (
+				let secondIndex = firstIndex + 1;
+				secondIndex < cleanedWords.length;
+				secondIndex++
+			) {
+				candidatePairs.push({
+					firstIndex,
+					secondIndex,
+					span: secondIndex - firstIndex,
+				});
 			}
+		}
 
-			for (let i = 0; i < cleanedWords.length; i++) {
-				if (seen.has(i)) continue;
-				curPermutation.push(cleanedWords[i]);
-				seen.add(i);
+		candidatePairs.sort((left, right) => {
+			const edgeComparison =
+				direction === "backward"
+					? right.secondIndex - left.secondIndex
+					: left.firstIndex - right.firstIndex;
+			if (edgeComparison !== 0) return edgeComparison;
 
-				dfs();
+			const spanComparison = left.span - right.span;
+			if (spanComparison !== 0) return spanComparison;
 
-				curPermutation.pop();
-				seen.delete(i);
-			}
+			return left.firstIndex - right.firstIndex;
+		});
 
-			return;
-		};
-		dfs();
-
-		return allPermutations;
+		return candidatePairs.flatMap(({ firstIndex, secondIndex }) => [
+			[cleanedWords[firstIndex], cleanedWords[secondIndex]],
+			[cleanedWords[secondIndex], cleanedWords[firstIndex]],
+		]);
 	}
 
 	/*

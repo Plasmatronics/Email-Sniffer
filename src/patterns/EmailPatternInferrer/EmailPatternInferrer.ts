@@ -32,7 +32,6 @@ export class EmailPatternInferrer {
 
 		for (const emailExtraction of extractedEmails) {
 			const inferrence = this.findPattern(emailExtraction, chunkedDocument);
-			if (!inferrence) continue;
 			inferredEmailsAndPatterns.push(inferrence);
 		}
 
@@ -49,16 +48,24 @@ export class EmailPatternInferrer {
 	private findPattern(
 		emailExtraction: ExtractedEmail,
 		chunkedDocument: string[],
-	): PatternInference | undefined {
+	): PatternInference {
+		const fallbackInference: PatternInference = {
+			patternEligible: emailExtraction.patternEligible,
+			pattern: EmailPattern.Unknown,
+			email: emailExtraction.email,
+		};
+		if (!emailExtraction.patternEligible) return fallbackInference;
+
 		for (const strategy of this.patternInferenceStrategies) {
 			const inference = strategy.findPattern({
 				emailExtraction,
 				chunkedDocument,
 			});
 
-			if (inference) return inference;
+			if (inference && inference.pattern !== EmailPattern.Unknown)
+				return inference;
 		}
 
-		return undefined;
+		return fallbackInference;
 	}
 }

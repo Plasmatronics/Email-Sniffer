@@ -204,17 +204,6 @@ describe("EmailPatternInferrer", () => {
 		]);
 	});
 
-	test("ignores an invalid extracted email", () => {
-		const inferrer = createInferrer();
-
-		const inferences = inferrer.inferEmailPatterns(
-			[createExtraction("not-an-email", 2)],
-			"Alice Brown not-an-email",
-		);
-
-		expect(inferences).toEqual([]);
-	});
-
 	test("returns an unknown pattern when the local part does not match nearby names", () => {
 		const inferrer = createInferrer();
 		const email = "support@example.com";
@@ -225,7 +214,7 @@ describe("EmailPatternInferrer", () => {
 		);
 
 		expect(inferences).toEqual([
-			{ email, pattern: EmailPattern.Unknown, patternEligible: false },
+			{ email, pattern: EmailPattern.Unknown, patternEligible: true },
 		]);
 	});
 

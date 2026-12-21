@@ -66,7 +66,7 @@ describe("BrowserFetchStrategy", () => {
 		expect(page.evaluate).not.toHaveBeenCalled();
 	});
 
-	test("reports HTML when a PDF response contains HTML", async () => {
+	test("rejects HTML when a response claims to be a PDF", async () => {
 		const page = {
 			goto: vi.fn().mockResolvedValue({
 				ok: () => true,
@@ -75,7 +75,7 @@ describe("BrowserFetchStrategy", () => {
 				body: vi.fn().mockResolvedValue(Buffer.from("<!DOCTYPE html>")),
 			}),
 			evaluate: vi.fn().mockResolvedValue(undefined),
-			content: vi.fn().mockResolvedValue("<body>blocked</body>"),
+			content: vi.fn(),
 			close: vi.fn().mockResolvedValue(undefined),
 		} as unknown as Page;
 		const strategy = new BrowserFetchStrategy({
@@ -84,6 +84,7 @@ describe("BrowserFetchStrategy", () => {
 
 		await expect(
 			strategy.fetch("https://example.com/download", config),
-		).resolves.toMatchObject({ contentType: "text/html" });
+		).rejects.toThrow("Expected a PDF response but received HTML");
+		expect(page.content).not.toHaveBeenCalled();
 	});
 });

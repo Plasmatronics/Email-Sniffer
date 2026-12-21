@@ -28,6 +28,7 @@ export class BrowserFetchStrategy extends FetchStrategy<Response> {
 				waitUntil: "domcontentloaded",
 				timeout: config.timeout,
 			});
+
 			if (!response || !response.ok()) {
 				throw new HttpResponseError(response?.status(), url);
 			}
@@ -133,12 +134,13 @@ export class BrowserFetchStrategy extends FetchStrategy<Response> {
 
 		const documentType = getResponseDocumentType(contentType, body);
 		if (documentType === "unknown") return undefined;
-
-		const normalizedContentType =
+		if (
 			documentType === "html" &&
 			contentType?.split(";", 1)[0].trim().toLowerCase() === "application/pdf"
-				? "text/html"
-				: (contentType ?? "text/html");
+		)
+			throw new Error("Expected a PDF response but received HTML");
+
+		const normalizedContentType = contentType ?? "text/html";
 
 		return {
 			body,

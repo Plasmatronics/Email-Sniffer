@@ -25,20 +25,21 @@ npm install
 
 Create a .env file and transfer the mocked variables from the example .env to your real .env files, and swapping the mocked variables for real ones:
 
-| Variable                | Description                                          |
-| ----------------------- | ---------------------------------------------------- |
-| `FROM_MAILBOX`          | Mailbox used as the sender during SMTP verification. |
-| `SERP_API_KEY`          | API key used for web searches through Serp.          |
-| `SMTP_EHLO_HOSTNAME`    | Hostname sent in the SMTP `EHLO` command.            |
-| `SERVER_PORT`           | Port on which the HTTP server listens.               |
-| `NODE_ENV`              | Environment setting                                  |
-| `LOG_LEVEL`             | Minimum log level needed to be met to produce log    |
-| `RUN_LIVE_BENCHMARK`    | Set to `true` to run live benchmark tests.           |
-| `SMOKE_TEST_EMAIL`      | Email for SMTPVerifier Smoke Testing. `optional`     |
-| `SMOKE_TEST_URL`        | Url for smoke tests. `optional`                      |
-| `SMOKE_TEST_FIRST_NAME` | Url for smoke tests. `optional`                      |
-| `SMOKE_TEST_LAST_NAME`  | Url for smoke tests. `optional`                      |
-| `TESSERACT_CACHE_PATH`  | path for cache created by tesseract.js (OCR).        |
+| Variable                         | Description                                                 |
+| -------------------------------- | ----------------------------------------------------------- |
+| `FROM_MAILBOX`                   | Mailbox used as the sender during SMTP verification.        |
+| `SERP_API_KEY`                   | API key used for web searches through Serp.                 |
+| `SMTP_EHLO_HOSTNAME`             | Hostname sent in the SMTP `EHLO` command.                   |
+| `SERVER_PORT`                    | Port on which the HTTP server listens.                      |
+| `NODE_ENV`                       | Environment setting                                         |
+| `LOG_LEVEL`                      | Minimum log level needed to be met to produce log           |
+| `RUN_LIVE_BENCHMARK`             | Set to `true` to run live benchmark tests.                  |
+| `SMOKE_TEST_EMAIL`               | Email for SMTPVerifier Smoke Testing. `optional`            |
+| `SMOKE_TEST_URL`                 | Url for smoke tests. `optional`                             |
+| `SMOKE_TEST_FIRST_NAME`          | Url for smoke tests. `optional`                             |
+| `SMOKE_TEST_LAST_NAME`           | Url for smoke tests. `optional`                             |
+| `PDF_PARSER_SMOKE_TEST_LIVE_URL` | Live PDF URL for PDF parser integration testing. `optional` |
+| `TESSERACT_CACHE_PATH`           | path for cache created by tesseract.js (OCR).               |
 
 ## Run the server
 

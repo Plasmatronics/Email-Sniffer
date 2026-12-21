@@ -121,10 +121,14 @@ describe("PlaywrightWebsiteFetcher", () => {
 		expect(requestGet).toHaveBeenCalledOnce();
 	});
 
-	test("tries the next strategy when the preferred strategy has no result", async () => {
+	test("tries the next strategy when the preferred strategy rejects its response", async () => {
 		const preferredStrategy = {
 			isPreferredStrategy: vi.fn().mockReturnValue(true),
-			fetch: vi.fn().mockResolvedValue(undefined),
+			fetch: vi
+				.fn()
+				.mockRejectedValue(
+					new Error("Expected a PDF response but received HTML"),
+				),
 		} as unknown as FetchStrategy<FetchResponse>;
 		const fallbackResult = {
 			data: Buffer.from("fallback"),

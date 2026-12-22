@@ -7,7 +7,7 @@ import {
 } from "../FetchingStrategy";
 import { getResponseDocumentType } from "../../../../utils";
 
-export class HTTPFetchStrategy extends FetchStrategy<APIResponse<any>> {
+export class HTTPFetchStrategy extends FetchStrategy<APIResponse<unknown>> {
 	constructor(private readonly context: BrowserContext) {
 		super();
 	}
@@ -41,7 +41,7 @@ export class HTTPFetchStrategy extends FetchStrategy<APIResponse<any>> {
 	}
 
 	protected async normalizeResponse(
-		response: APIResponse<any>,
+		response: APIResponse<unknown>,
 	): Promise<NormalizedResponse | undefined> {
 		const body = Buffer.from(await response.body());
 		const contentType = response.headers()["content-type"] ?? null;

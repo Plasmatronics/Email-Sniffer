@@ -2,11 +2,7 @@ import { ExtractedEmail } from "../../processing/EmailExtractor";
 import { TextChunker } from "../../processing/TextChunker";
 import { logger } from "../../infrastructure";
 import { extractLocalPart } from "../../utils";
-import {
-	EmailPattern,
-	generateEmailLocalPartMap,
-	PatternInference,
-} from "../emailPatterns";
+import { EmailPattern, PatternInference } from "../emailPatterns";
 import { PatternInferenceStrategy } from "./patternInferenceStrategy";
 
 export class EmailPatternInferrer {

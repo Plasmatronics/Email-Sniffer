@@ -2,7 +2,7 @@ import { APIResponse, Response as PlaywrightResponse } from "playwright";
 import { FetchResult, WebsiteFetcherConfig } from "../websiteFetcher.types";
 import { ResponseDocumentType } from "../../../utils";
 
-export type FetchResponse = APIResponse<any> | PlaywrightResponse;
+export type FetchResponse = APIResponse<unknown> | PlaywrightResponse;
 
 export class HttpResponseError extends Error {
 	constructor(

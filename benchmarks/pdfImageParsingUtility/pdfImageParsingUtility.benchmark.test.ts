@@ -2,12 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { resolve } from "node:path";
 import {
 	DEFAULT_WEBSITE_FETCHER_CONFIG,
-	DocumentClamper,
-	EmailExtractor,
-	PDFParserStrategy,
 	PlaywrightWebsiteFetcher,
 	SerpClient,
-	TextChunker,
 	WebSearcher,
 } from "../../src";
 import { loadEnv, webSearcherConfig } from "../../src/config";

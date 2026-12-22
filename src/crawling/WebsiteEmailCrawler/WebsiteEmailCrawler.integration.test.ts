@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { PlaywrightWebsiteFetcher } from "../WebsiteFetcher";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { EmailExtractor } from "../../processing/EmailExtractor";
 import { EmailPatternInferrer } from "../../patterns/EmailPatternInferrer";
 import { SlidingWindowPatternInferenceStrategy } from "../../patterns/EmailPatternInferrer/patternInferenceStrategy";

@@ -16,7 +16,11 @@ import {
 	TextExtractionStrategy,
 	WebsiteEmailCrawler,
 } from "../../src";
-import { loadEnv, ocrPdfExtractionStrategyConfig } from "../../src/config";
+import {
+	loadEnv,
+	ocrPdfExtractionStrategyConfig,
+	slidingWindowPatternInferenceStrategyConfig,
+} from "../../src/config";
 import { extractDomain } from "../../src/utils";
 import {
 	GoldenEntry,
@@ -76,7 +80,9 @@ describe("homepage domain coverage benchmark", () => {
 				[new HTMLParserStrategy(), pdfParserStrategy],
 				new EmailExtractor(new TextChunker(), new DocumentClamper()),
 				new EmailPatternInferrer(new TextChunker(), [
-					new SlidingWindowPatternInferenceStrategy(),
+					new SlidingWindowPatternInferenceStrategy(
+						slidingWindowPatternInferenceStrategyConfig,
+					),
 				]),
 				fetcher,
 			);

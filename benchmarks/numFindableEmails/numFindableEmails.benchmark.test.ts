@@ -24,6 +24,7 @@ import {
 import {
 	loadEnv,
 	ocrPdfExtractionStrategyConfig,
+	slidingWindowPatternInferenceStrategyConfig,
 	webSearcherConfig,
 	webSearcherQueryAddons,
 } from "../../src/config";
@@ -112,7 +113,9 @@ describe("numFindableEmails benchmark", () => {
 				[new HTMLParserStrategy(), pdfParserStrategy],
 				new EmailExtractor(new TextChunker(), new DocumentClamper()),
 				new EmailPatternInferrer(new TextChunker(), [
-					new SlidingWindowPatternInferenceStrategy(),
+					new SlidingWindowPatternInferenceStrategy(
+						slidingWindowPatternInferenceStrategyConfig,
+					),
 				]),
 				fetcher,
 			);

@@ -19,7 +19,10 @@ import type { WebSearchClient } from "../../../integrations";
 import type { WebSearchResult } from "../../../types";
 import { WebSearchCollector } from "./WebSearchCollector";
 import { logger } from "../../../infrastructure";
-import { webSearcherQueryAddons } from "../../../config";
+import {
+	webSearcherQueryAddons,
+	slidingWindowPatternInferenceStrategyConfig,
+} from "../../../config";
 
 const COMPANY_URL = "https://example.com";
 const SEARCH_URL = "https://example.com/report.pdf";
@@ -40,7 +43,9 @@ function createCollector(numPagesToSearch = 1) {
 		[],
 		new EmailExtractor(new TextChunker(), new DocumentClamper()),
 		new EmailPatternInferrer(new TextChunker(), [
-			new SlidingWindowPatternInferenceStrategy(),
+			new SlidingWindowPatternInferenceStrategy(
+				slidingWindowPatternInferenceStrategyConfig,
+			),
 		]),
 		{ fetch: vi.fn() } as WebsiteFetcher,
 	);

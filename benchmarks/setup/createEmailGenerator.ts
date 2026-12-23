@@ -35,6 +35,7 @@ import {
 	loadEnv,
 	ocrPdfExtractionStrategyConfig,
 	patternFinderConfig,
+	slidingWindowPatternInferenceStrategyConfig,
 	webSearcherConfig,
 	webSearcherQueryAddons,
 } from "../../src/config";
@@ -64,7 +65,10 @@ export const createEmailGenerator = (
 		],
 		new EmailExtractor(new TextChunker(), new DocumentClamper()),
 		new EmailPatternInferrer(new TextChunker(), [
-			new SlidingWindowPatternInferenceStrategy(),
+			new SlidingWindowPatternInferenceStrategy(
+				configurables.slidingWindowPatternInferenceStrategyConfig ??
+					slidingWindowPatternInferenceStrategyConfig,
+			),
 		]),
 		fetcher,
 	);

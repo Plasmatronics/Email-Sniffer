@@ -5,6 +5,7 @@ import {
 	inferredEmailConfidenceScorerConfig,
 	ocrPdfExtractionStrategyConfig,
 	patternFinderConfig,
+	slidingWindowPatternInferenceStrategyConfig,
 	webSearcherConfig,
 	webSearcherQueryAddons,
 } from "../../config";
@@ -91,7 +92,9 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 			],
 			new EmailExtractor(new TextChunker(), new DocumentClamper()),
 			new EmailPatternInferrer(new TextChunker(), [
-				new SlidingWindowPatternInferenceStrategy(),
+				new SlidingWindowPatternInferenceStrategy(
+					slidingWindowPatternInferenceStrategyConfig,
+				),
 			]),
 			websiteFetcher,
 		);

@@ -9,10 +9,18 @@ import {
 	PatternInferenceStrategy,
 } from "../patternInferenceStrategy.types";
 
+export interface SlidingWindowPatternInferenceStrategyConfig {
+	wordRange: number;
+	windowSize: number;
+}
+
 export class SlidingWindowPatternInferenceStrategy implements PatternInferenceStrategy {
-	constructor() {}
+	constructor(
+		private readonly config: SlidingWindowPatternInferenceStrategyConfig,
+	) {}
 
 	findPattern(context: PatternInferenceContext): PatternInference | undefined {
+		const { wordRange, windowSize } = this.config;
 		const { emailExtraction, chunkedDocument } = context;
 		const { email, wordIndex, patternEligible } = emailExtraction;
 
@@ -23,15 +31,17 @@ export class SlidingWindowPatternInferenceStrategy implements PatternInferenceSt
 		}
 
 		const n = chunkedDocument.length;
+		const leftLimit = Math.max(0, wordIndex - wordRange);
+		const rightLimit = Math.min(n - 1, wordIndex + wordRange);
 
-		let backwardL = Math.max(0, wordIndex - 3);
+		let backwardL = Math.max(0, wordIndex - windowSize);
 		let backwardR = wordIndex - 1;
 
 		let forwardL = wordIndex + 1;
-		let forwardR = Math.min(wordIndex + 3, n - 1);
+		let forwardR = Math.min(wordIndex + windowSize, n - 1);
 
-		while (backwardL >= 0 || forwardR < n) {
-			if (backwardL >= 0) {
+		while (backwardL >= leftLimit || forwardR <= rightLimit) {
+			if (backwardL >= leftLimit) {
 				for (const [firstName, lastName] of this.getNameCandidates(
 					chunkedDocument.slice(backwardL, backwardR + 1),
 					"backward",
@@ -48,7 +58,7 @@ export class SlidingWindowPatternInferenceStrategy implements PatternInferenceSt
 				backwardR--;
 			}
 
-			if (forwardR < n) {
+			if (forwardR <= rightLimit) {
 				for (const [firstName, lastName] of this.getNameCandidates(
 					chunkedDocument.slice(forwardL, forwardR + 1),
 					"forward",

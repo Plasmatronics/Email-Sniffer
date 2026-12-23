@@ -1,3 +1,4 @@
+import { slidingWindowPatternInferenceStrategyConfig } from "../../config";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { DocumentClamper } from "../../processing/DocumentClamper";
 import { EmailExtractor } from "../../processing/EmailExtractor";
@@ -54,7 +55,9 @@ describe("WebsiteEmailCrawler", () => {
 			[strategy],
 			new EmailExtractor(new TextChunker(), new DocumentClamper()),
 			new EmailPatternInferrer(new TextChunker(), [
-				new SlidingWindowPatternInferenceStrategy(),
+				new SlidingWindowPatternInferenceStrategy(
+					slidingWindowPatternInferenceStrategyConfig,
+				),
 			]),
 			{ fetch } as WebsiteFetcher,
 		);

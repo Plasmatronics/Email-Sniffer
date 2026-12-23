@@ -11,6 +11,7 @@ import { HTMLParserStrategy } from "../parsers";
 import { WebsiteEmailCrawler } from "./WebsiteEmailCrawler";
 import { DocumentClamper } from "../../processing/DocumentClamper";
 import { DEFAULT_WEBSITE_FETCHER_CONFIG } from "../WebsiteFetcher";
+import { slidingWindowPatternInferenceStrategyConfig } from "../../config";
 
 describe("WebsiteEmailCrawler integration", () => {
 	let baseUrl: string;
@@ -66,7 +67,9 @@ describe("WebsiteEmailCrawler integration", () => {
 			[new HTMLParserStrategy()],
 			new EmailExtractor(new TextChunker(), new DocumentClamper()),
 			new EmailPatternInferrer(new TextChunker(), [
-				new SlidingWindowPatternInferenceStrategy(),
+				new SlidingWindowPatternInferenceStrategy(
+					slidingWindowPatternInferenceStrategyConfig,
+				),
 			]),
 			websiteFetcher,
 		);

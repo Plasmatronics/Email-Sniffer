@@ -1,3 +1,4 @@
+import { slidingWindowPatternInferenceStrategyConfig } from "../../../../config";
 import { describe, expect, test } from "vitest";
 import type { ExtractedEmail } from "../../../../processing/EmailExtractor";
 import { EmailPattern } from "../../../emailPatterns";
@@ -36,11 +37,110 @@ const PATTERN_CASES = [
 ] as const;
 
 describe("SlidingWindowPatternInferenceStrategy", () => {
+	describe.each(["backward", "forward"] as const)(
+		"%s scanning",
+		(direction) => {
+			const email = "alice.brown@example.com";
+			const contextFor = (words: string[]) =>
+				direction === "backward"
+					? createContext(email, [...words, email], words.length)
+					: createContext(email, [email, ...words], 0);
+
+			test.each([2, 3, 4])(
+				"matches names spanning a %i-word window",
+				(windowSize) => {
+					const strategy = new SlidingWindowPatternInferenceStrategy({
+						wordRange: 10,
+						windowSize,
+					});
+					const words = [
+						"Alice",
+						...Array<string>(windowSize - 2).fill("noise"),
+						"Brown",
+					];
+
+					expect(strategy.findPattern(contextFor(words))?.pattern).toBe(
+						EmailPattern.FirstNameDotLastName,
+					);
+				},
+			);
+
+			test.each([2, 3, 4])(
+				"rejects names spanning more than a %i-word window",
+				(windowSize) => {
+					const strategy = new SlidingWindowPatternInferenceStrategy({
+						wordRange: 10,
+						windowSize,
+					});
+					const words = [
+						"Alice",
+						...Array<string>(windowSize - 1).fill("noise"),
+						"Brown",
+					];
+
+					expect(strategy.findPattern(contextFor(words))).toBeUndefined();
+				},
+			);
+
+			test("includes names at the range boundary", () => {
+				const strategy = new SlidingWindowPatternInferenceStrategy({
+					wordRange: 4,
+					windowSize: 2,
+				});
+				const words =
+					direction === "backward"
+						? ["noise", "Alice", "Brown", "noise", "noise"]
+						: ["noise", "noise", "Alice", "Brown", "noise"];
+
+				expect(strategy.findPattern(contextFor(words))?.pattern).toBe(
+					EmailPattern.FirstNameDotLastName,
+				);
+			});
+
+			test("excludes names extending beyond the range", () => {
+				const strategy = new SlidingWindowPatternInferenceStrategy({
+					wordRange: 3,
+					windowSize: 2,
+				});
+				const words =
+					direction === "backward"
+						? ["noise", "Alice", "Brown", "noise", "noise"]
+						: ["noise", "noise", "Alice", "Brown", "noise"];
+
+				expect(strategy.findPattern(contextFor(words))).toBeUndefined();
+			});
+
+			test("clips a larger window at the document edge", () => {
+				const strategy = new SlidingWindowPatternInferenceStrategy({
+					wordRange: 10,
+					windowSize: 4,
+				});
+
+				expect(
+					strategy.findPattern(contextFor(["Alice", "Brown"]))?.pattern,
+				).toBe(EmailPattern.FirstNameDotLastName);
+			});
+
+			test("searches no words when the range is zero", () => {
+				const strategy = new SlidingWindowPatternInferenceStrategy({
+					wordRange: 0,
+					windowSize: 3,
+				});
+
+				expect(
+					strategy.findPattern(contextFor(["Alice", "Brown"])),
+				).toBeUndefined();
+			});
+		},
+	);
+
 	test.each(PATTERN_CASES)(
 		"infers the %s pattern from a nearby name",
 		(localPart, pattern) => {
 			const email = `${localPart}@example.com`;
-			const strategy = new SlidingWindowPatternInferenceStrategy();
+			const strategy = new SlidingWindowPatternInferenceStrategy(
+				slidingWindowPatternInferenceStrategyConfig,
+			);
 
 			const result = strategy.findPattern(createContext(email));
 
@@ -50,7 +150,9 @@ describe("SlidingWindowPatternInferenceStrategy", () => {
 
 	test("infers a pattern from a following name", () => {
 		const email = "alice.brown@example.com";
-		const strategy = new SlidingWindowPatternInferenceStrategy();
+		const strategy = new SlidingWindowPatternInferenceStrategy(
+			slidingWindowPatternInferenceStrategyConfig,
+		);
 
 		const result = strategy.findPattern(
 			createContext(email, [email, "Alice", "Brown"], 0),
@@ -65,7 +167,9 @@ describe("SlidingWindowPatternInferenceStrategy", () => {
 
 	test("expands the backward window until it finds a name", () => {
 		const email = "alice.brown@example.com";
-		const strategy = new SlidingWindowPatternInferenceStrategy();
+		const strategy = new SlidingWindowPatternInferenceStrategy(
+			slidingWindowPatternInferenceStrategyConfig,
+		);
 
 		const result = strategy.findPattern(
 			createContext(
@@ -80,7 +184,9 @@ describe("SlidingWindowPatternInferenceStrategy", () => {
 
 	test("prioritizes the closest document-order pair over a preceding title", () => {
 		const email = "vivek@example.com";
-		const strategy = new SlidingWindowPatternInferenceStrategy();
+		const strategy = new SlidingWindowPatternInferenceStrategy(
+			slidingWindowPatternInferenceStrategyConfig,
+		);
 
 		const result = strategy.findPattern(
 			createContext(email, ["Applicant:", "Vivek", "Anand", email], 3),
@@ -95,7 +201,9 @@ describe("SlidingWindowPatternInferenceStrategy", () => {
 
 	test("preserves non-adjacent name candidates for middle names", () => {
 		const email = "vivek.anand@example.com";
-		const strategy = new SlidingWindowPatternInferenceStrategy();
+		const strategy = new SlidingWindowPatternInferenceStrategy(
+			slidingWindowPatternInferenceStrategyConfig,
+		);
 
 		const result = strategy.findPattern(
 			createContext(email, ["Vivek", "Kumar", "Anand", email], 3),
@@ -106,7 +214,9 @@ describe("SlidingWindowPatternInferenceStrategy", () => {
 
 	test("expands the forward window until it finds a name", () => {
 		const email = "alice.brown@example.com";
-		const strategy = new SlidingWindowPatternInferenceStrategy();
+		const strategy = new SlidingWindowPatternInferenceStrategy(
+			slidingWindowPatternInferenceStrategyConfig,
+		);
 
 		const result = strategy.findPattern(
 			createContext(
@@ -121,7 +231,9 @@ describe("SlidingWindowPatternInferenceStrategy", () => {
 
 	test("normalizes diacritics in nearby names", () => {
 		const email = "jose.nunez@example.com";
-		const strategy = new SlidingWindowPatternInferenceStrategy();
+		const strategy = new SlidingWindowPatternInferenceStrategy(
+			slidingWindowPatternInferenceStrategyConfig,
+		);
 
 		const result = strategy.findPattern(
 			createContext(email, ["José", "Núñez", email]),
@@ -132,7 +244,9 @@ describe("SlidingWindowPatternInferenceStrategy", () => {
 
 	test("removes punctuation from nearby names", () => {
 		const email = "maryjane.oneil@example.com";
-		const strategy = new SlidingWindowPatternInferenceStrategy();
+		const strategy = new SlidingWindowPatternInferenceStrategy(
+			slidingWindowPatternInferenceStrategyConfig,
+		);
 
 		const result = strategy.findPattern(
 			createContext(email, ["Mary-Jane", "O'Neil", email]),
@@ -143,7 +257,9 @@ describe("SlidingWindowPatternInferenceStrategy", () => {
 
 	test("matches email local parts case-insensitively", () => {
 		const email = "ALICE.BROWN@example.com";
-		const strategy = new SlidingWindowPatternInferenceStrategy();
+		const strategy = new SlidingWindowPatternInferenceStrategy(
+			slidingWindowPatternInferenceStrategyConfig,
+		);
 
 		const result = strategy.findPattern(createContext(email));
 
@@ -156,7 +272,9 @@ describe("SlidingWindowPatternInferenceStrategy", () => {
 
 	test("returns no inference for a valid email with no matching nearby name", () => {
 		const email = "support@example.com";
-		const strategy = new SlidingWindowPatternInferenceStrategy();
+		const strategy = new SlidingWindowPatternInferenceStrategy(
+			slidingWindowPatternInferenceStrategyConfig,
+		);
 
 		const result = strategy.findPattern(createContext(email));
 
@@ -165,7 +283,9 @@ describe("SlidingWindowPatternInferenceStrategy", () => {
 
 	test("returns unknown for an ineligible email", () => {
 		const email = "alice.brown@example.com";
-		const strategy = new SlidingWindowPatternInferenceStrategy();
+		const strategy = new SlidingWindowPatternInferenceStrategy(
+			slidingWindowPatternInferenceStrategyConfig,
+		);
 
 		const result = strategy.findPattern(
 			createContext(email, undefined, undefined, false),
@@ -179,7 +299,9 @@ describe("SlidingWindowPatternInferenceStrategy", () => {
 	});
 
 	test("returns no inference for an invalid email", () => {
-		const strategy = new SlidingWindowPatternInferenceStrategy();
+		const strategy = new SlidingWindowPatternInferenceStrategy(
+			slidingWindowPatternInferenceStrategyConfig,
+		);
 
 		const result = strategy.findPattern(createContext("not-an-email"));
 

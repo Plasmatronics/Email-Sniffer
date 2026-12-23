@@ -6,6 +6,13 @@ import type {
 	WebSearchCollectionConfig,
 } from "../evidence/EmailEvidenceCollector";
 import { PatternFinderConfig } from "../patterns";
+import type { SlidingWindowPatternInferenceStrategyConfig } from "../patterns/EmailPatternInferrer/patternInferenceStrategy/SlidingWindowPatternInferenceStrategy";
+
+export const slidingWindowPatternInferenceStrategyConfig: SlidingWindowPatternInferenceStrategyConfig =
+	{
+		wordRange: 100,
+		windowSize: 3,
+	};
 
 export const webSearcherQueryAddons = ["contact filetype:pdf", "contact"];
 export const companyWebsiteCollectionConfig: CompanyWebsiteCollectionConfig = {
@@ -48,4 +55,5 @@ export type Configurables = {
 	webSearcherQueryAddons: string[];
 	webSearcherConfig: WebSearchCollectionConfig;
 	ocrPdfExtractionStrategyConfig: OCRExtractionConfig;
+	slidingWindowPatternInferenceStrategyConfig: SlidingWindowPatternInferenceStrategyConfig;
 };

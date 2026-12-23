@@ -1,3 +1,4 @@
+import { slidingWindowPatternInferenceStrategyConfig } from "../../config";
 import { describe, expect, test } from "vitest";
 import { EmailPattern } from "../emailPatterns";
 import type { ExtractedEmail } from "../../processing/EmailExtractor";
@@ -81,7 +82,9 @@ const PATTERN_CASES = [
 describe("EmailPatternInferrer", () => {
 	function createInferrer(): EmailPatternInferrer {
 		return new EmailPatternInferrer(new TextChunker(), [
-			new SlidingWindowPatternInferenceStrategy(),
+			new SlidingWindowPatternInferenceStrategy(
+				slidingWindowPatternInferenceStrategyConfig,
+			),
 		]);
 	}
 

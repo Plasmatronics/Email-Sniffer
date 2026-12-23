@@ -1,3 +1,4 @@
+import { slidingWindowPatternInferenceStrategyConfig } from "../../../config";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { EmailPattern, type PatternInference } from "../../../patterns";
 import {
@@ -25,7 +26,9 @@ function createCollector() {
 		[],
 		new EmailExtractor(new TextChunker(), new DocumentClamper()),
 		new EmailPatternInferrer(new TextChunker(), [
-			new SlidingWindowPatternInferenceStrategy(),
+			new SlidingWindowPatternInferenceStrategy(
+				slidingWindowPatternInferenceStrategyConfig,
+			),
 		]),
 		{ fetch: vi.fn() } as WebsiteFetcher,
 	);

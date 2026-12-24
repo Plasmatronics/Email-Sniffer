@@ -100,10 +100,10 @@ describe("InferredEmailConfidenceScorer", () => {
 	);
 
 	test.each([
-		["rejected", 0],
-		["retryable", 0],
-		["error", 0],
-		["unknown", 0],
+		["rejected", 50],
+		["retryable", 50],
+		["error", 50],
+		["unknown", 50],
 		["accepted", 50],
 	] as const)(
 		"scores SMTP status %s as %s with catch-all status fixed at catch-all",

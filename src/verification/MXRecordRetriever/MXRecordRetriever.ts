@@ -33,18 +33,11 @@ export class MXRecordRetriever {
 		childLogger.debug("Starting MX lookup");
 
 		const destinationDomain = extractDomain(domain);
-		if (!destinationDomain) {
-			childLogger.warn(
-				{ durationMs: Date.now() - startTime },
-				"MX lookup failed because the domain is malformed",
-			);
-			return [];
-		}
+		if (!destinationDomain) throw new Error("Domain is not syntatically valid");
 
 		let res: MxRecord[];
 		try {
 			res = await dns.resolveMx(destinationDomain);
-			if (!res.length) throw new Error("No MXRecords Found for this domain");
 		} catch (error) {
 			childLogger.error(
 				{ err: error, durationMs: Date.now() - startTime },
@@ -62,6 +55,9 @@ export class MXRecordRetriever {
 			res.filter((record) => record.exchange !== "." && record.exchange !== ""),
 			(a: MxRecord, b: MxRecord) => a.priority - b.priority,
 		);
+		if (!minHeap.size)
+			throw new Error("No usable MX records found for this domain");
+
 		for (let i = 0; i < this.numRecordsToReturn; i++) {
 			if (minHeap.size) highestPriorityRecords.push(minHeap.pop()!.exchange);
 		}

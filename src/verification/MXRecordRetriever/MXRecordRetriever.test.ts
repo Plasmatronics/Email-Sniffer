@@ -81,24 +81,21 @@ describe("MXRecordRetriever", () => {
 		const retriever = new MXRecordRetriever();
 
 		await expect(retriever.findMXRecords("user@example.com")).rejects.toThrow(
-			"An error occurred whilst searching for MXRecords: No MXRecords Found for this domain",
+			"No usable MX records found for this domain",
 		);
 	});
 
 	test.each([
 		{ label: "root-label exchange", exchange: "." },
 		{ label: "empty exchange returned by Node DNS", exchange: "" },
-	])(
-		"returns an empty array for a null MX response with $label",
-		async ({ exchange }) => {
-			resolveMx.mockResolvedValue([{ exchange, priority: 0 }]);
-			const retriever = new MXRecordRetriever();
+	])("rejects a null MX response with $label", async ({ exchange }) => {
+		resolveMx.mockResolvedValue([{ exchange, priority: 0 }]);
+		const retriever = new MXRecordRetriever();
 
-			await expect(
-				retriever.findMXRecords("user@example.com"),
-			).resolves.toEqual([]);
-		},
-	);
+		await expect(retriever.findMXRecords("user@example.com")).rejects.toThrow(
+			"No usable MX records found for this domain",
+		);
+	});
 
 	test.each(["EBADNAME", "ENODATA", "ENOTFOUND", "ETIMEOUT", "ESERVFAIL"])(
 		"wraps DNS error %s and preserves its cause",

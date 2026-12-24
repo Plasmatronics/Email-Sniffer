@@ -17,6 +17,10 @@ import {
 } from "../../../crawling/WebsiteFetcher";
 import { CompanyWebsiteCollector } from "./CompanyWebsiteCollector";
 import { logger } from "../../../infrastructure";
+import {
+	DictionaryLookup,
+	CompromisePeopleFinder,
+} from "../../../integrations";
 
 const COMPANY_URL = "https://example.com";
 const SOURCE_URL = "https://example.com/contact";
@@ -28,6 +32,8 @@ function createCollector() {
 		new EmailPatternInferrer(new TextChunker(), [
 			new SlidingWindowPatternInferenceStrategy(
 				slidingWindowPatternInferenceStrategyConfig,
+				new DictionaryLookup(),
+				new CompromisePeopleFinder(),
 			),
 		]),
 		{ fetch: vi.fn() } as WebsiteFetcher,

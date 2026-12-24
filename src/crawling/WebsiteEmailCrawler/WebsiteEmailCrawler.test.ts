@@ -19,6 +19,7 @@ import {
 } from "./WebsiteEmailCrawler";
 import { logger } from "../../infrastructure";
 import { EmailPattern } from "../../patterns";
+import { DictionaryLookup, CompromisePeopleFinder } from "../../integrations";
 
 const { fetch } = vi.hoisted(() => ({ fetch: vi.fn() }));
 
@@ -57,6 +58,8 @@ describe("WebsiteEmailCrawler", () => {
 			new EmailPatternInferrer(new TextChunker(), [
 				new SlidingWindowPatternInferenceStrategy(
 					slidingWindowPatternInferenceStrategyConfig,
+					new DictionaryLookup(),
+					new CompromisePeopleFinder(),
 				),
 			]),
 			{ fetch } as WebsiteFetcher,

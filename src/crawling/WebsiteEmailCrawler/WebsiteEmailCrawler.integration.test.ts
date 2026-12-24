@@ -12,6 +12,7 @@ import { WebsiteEmailCrawler } from "./WebsiteEmailCrawler";
 import { DocumentClamper } from "../../processing/DocumentClamper";
 import { DEFAULT_WEBSITE_FETCHER_CONFIG } from "../WebsiteFetcher";
 import { slidingWindowPatternInferenceStrategyConfig } from "../../config";
+import { CompromisePeopleFinder, DictionaryLookup } from "../../integrations";
 
 describe("WebsiteEmailCrawler integration", () => {
 	let baseUrl: string;
@@ -69,6 +70,8 @@ describe("WebsiteEmailCrawler integration", () => {
 			new EmailPatternInferrer(new TextChunker(), [
 				new SlidingWindowPatternInferenceStrategy(
 					slidingWindowPatternInferenceStrategyConfig,
+					new DictionaryLookup(),
+					new CompromisePeopleFinder(),
 				),
 			]),
 			websiteFetcher,

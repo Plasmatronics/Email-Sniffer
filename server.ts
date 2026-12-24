@@ -5,6 +5,7 @@ import {
 	loadEnv,
 	ocrPdfExtractionStrategyConfig,
 	patternFinderConfig,
+	slidingWindowPatternInferenceStrategyConfig,
 	webSearcherConfig,
 	webSearcherQueryAddons,
 } from "./src/config";
@@ -39,6 +40,8 @@ import {
 	TesseractOCRClient,
 	TextExtractionStrategy,
 	SlidingWindowPatternInferenceStrategy,
+	DictionaryLookup,
+	CompromisePeopleFinder,
 } from "./src";
 
 const {
@@ -93,7 +96,11 @@ const websiteCrawler = new WebsiteEmailCrawler(
 	],
 	new EmailExtractor(new TextChunker(), new DocumentClamper()),
 	new EmailPatternInferrer(new TextChunker(), [
-		new SlidingWindowPatternInferenceStrategy(),
+		new SlidingWindowPatternInferenceStrategy(
+			slidingWindowPatternInferenceStrategyConfig,
+			new DictionaryLookup(),
+			new CompromisePeopleFinder(),
+		),
 	]),
 	websiteFetcher,
 );

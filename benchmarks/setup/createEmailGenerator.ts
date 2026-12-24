@@ -26,6 +26,8 @@ import {
 	TesseractOCRClient,
 	TextExtractionStrategy,
 	SlidingWindowPatternInferenceStrategy,
+	DictionaryLookup,
+	CompromisePeopleFinder,
 } from "../../src";
 import {
 	companyWebsiteCollectionConfig,
@@ -68,6 +70,8 @@ export const createEmailGenerator = (
 			new SlidingWindowPatternInferenceStrategy(
 				configurables.slidingWindowPatternInferenceStrategyConfig ??
 					slidingWindowPatternInferenceStrategyConfig,
+				new DictionaryLookup(),
+				new CompromisePeopleFinder(),
 			),
 		]),
 		fetcher,

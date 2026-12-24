@@ -12,6 +12,7 @@ export const slidingWindowPatternInferenceStrategyConfig: SlidingWindowPatternIn
 	{
 		wordRange: 100,
 		windowSize: 3,
+		patternContextRange: 10,
 	};
 
 export const webSearcherQueryAddons = ["contact filetype:pdf", "contact"];

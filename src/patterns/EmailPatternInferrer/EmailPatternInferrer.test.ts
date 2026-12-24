@@ -5,6 +5,7 @@ import type { ExtractedEmail } from "../../processing/EmailExtractor";
 import { TextChunker } from "../../processing/TextChunker";
 import { EmailPatternInferrer } from "./EmailPatternInferrer";
 import { SlidingWindowPatternInferenceStrategy } from "./patternInferenceStrategy";
+import { DictionaryLookup, CompromisePeopleFinder } from "../../integrations";
 
 const PATTERN_CASES = [
 	{
@@ -84,6 +85,8 @@ describe("EmailPatternInferrer", () => {
 		return new EmailPatternInferrer(new TextChunker(), [
 			new SlidingWindowPatternInferenceStrategy(
 				slidingWindowPatternInferenceStrategyConfig,
+				new DictionaryLookup(),
+				new CompromisePeopleFinder(),
 			),
 		]);
 	}

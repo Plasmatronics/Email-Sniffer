@@ -22,7 +22,12 @@ import {
 	CompanyWebsiteCollector,
 	WebSearchCollector,
 } from "../../evidence/EmailEvidenceCollector";
-import { SerpClient, TesseractOCRClient } from "../../integrations";
+import {
+	CompromisePeopleFinder,
+	DictionaryLookup,
+	SerpClient,
+	TesseractOCRClient,
+} from "../../integrations";
 import { DocumentClamper } from "../../processing/DocumentClamper";
 import { EmailExtractor } from "../../processing/EmailExtractor";
 import { TextChunker } from "../../processing/TextChunker";
@@ -94,6 +99,8 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 			new EmailPatternInferrer(new TextChunker(), [
 				new SlidingWindowPatternInferenceStrategy(
 					slidingWindowPatternInferenceStrategyConfig,
+					new DictionaryLookup(),
+					new CompromisePeopleFinder(),
 				),
 			]),
 			websiteFetcher,
@@ -152,7 +159,6 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 			lastName: smokeTestLastName!,
 			companyUrl: smokeTestUrl!,
 		});
-		console.log({ result });
 
 		expect(result.success).toBe(true);
 	}, 250_000);

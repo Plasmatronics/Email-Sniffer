@@ -16,6 +16,10 @@ import {
 	type WebsiteFetcher,
 } from "../../../crawling/WebsiteFetcher";
 import type { WebSearchClient } from "../../../integrations";
+import {
+	DictionaryLookup,
+	CompromisePeopleFinder,
+} from "../../../integrations";
 import type { WebSearchResult } from "../../../types";
 import { WebSearchCollector } from "./WebSearchCollector";
 import { logger } from "../../../infrastructure";
@@ -45,6 +49,8 @@ function createCollector(numPagesToSearch = 1) {
 		new EmailPatternInferrer(new TextChunker(), [
 			new SlidingWindowPatternInferenceStrategy(
 				slidingWindowPatternInferenceStrategyConfig,
+				new DictionaryLookup(),
+				new CompromisePeopleFinder(),
 			),
 		]),
 		{ fetch: vi.fn() } as WebsiteFetcher,

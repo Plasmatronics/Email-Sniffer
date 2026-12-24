@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { resolve } from "node:path";
 import {
+	CompromisePeopleFinder,
 	DEFAULT_WEBSITE_FETCHER_CONFIG,
+	DictionaryLookup,
 	DocumentClamper,
 	EmailExtractor,
 	EmailPatternInferrer,
@@ -82,6 +84,8 @@ describe("homepage domain coverage benchmark", () => {
 				new EmailPatternInferrer(new TextChunker(), [
 					new SlidingWindowPatternInferenceStrategy(
 						slidingWindowPatternInferenceStrategyConfig,
+						new DictionaryLookup(),
+						new CompromisePeopleFinder(),
 					),
 				]),
 				fetcher,

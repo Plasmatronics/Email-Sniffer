@@ -165,21 +165,25 @@ export class SMTPVerifier {
 
 		const code = Number(match[1]);
 		const message = match[3] ?? "No applicable message";
+		const result = { code, message };
 
-		/*
-			Status codes are semantically grouped in parsing. 
-			See more [RFC Link](https://www.rfc-editor.org/info/rfc5321/#section-4.2.3)
-		*/
-		if ([250, 251].includes(code)) return { status: "accepted", code, message };
+		if (code === 250 || code === 251) return { status: "accepted", ...result };
+		if (code === 252) return { status: "unknown", ...result };
 
-		if (code === 252) return { status: "unknown", code, message };
+		const enhancedCode = message.match(
+			/^([245])\.(\d{1,3})\.(\d{1,3})(?=\s|$)/,
+		);
+		const policyBlocked = enhancedCode
+			? enhancedCode[1] === String(code)[0] && enhancedCode[2] === "7"
+			: /\b(?:blocked|unauthorized|permission denied)\b/i.test(message);
 
-		if (code >= 400 && code < 500)
-			return { status: "retryable", code, message };
+		if (code >= 400 && code < 600 && policyBlocked)
+			return { status: "error", ...result };
 
-		if (code >= 500) return { status: "rejected", code, message };
+		if (code >= 400 && code < 500) return { status: "retryable", ...result };
+		if (code >= 500 && code < 600) return { status: "rejected", ...result };
 
-		return { status: "error", code, message };
+		return { status: "error", ...result };
 	}
 
 	private sendCommand(socket: Socket, command: string): Promise<string> {

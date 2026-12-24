@@ -100,7 +100,7 @@ describe("InferredEmailConfidenceScorer", () => {
 	);
 
 	test.each([
-		["rejected", 50],
+		["rejected", 0],
 		["retryable", 50],
 		["error", 50],
 		["unknown", 50],
@@ -120,6 +120,28 @@ describe("InferredEmailConfidenceScorer", () => {
 			);
 
 			expect(result).toMatchObject({ success: true, confidence: expected });
+		},
+	);
+
+	test.each(["not-catch-all", "unknown", "conflicting"] as const)(
+		"returns zero SMTP contribution for a rejected mailbox with %s status",
+		(catchAll) => {
+			const result = scoreWith(
+				{
+					passingScore: 0,
+					weights: { domainWeight: 0, patternWeight: 0, smtpWeight: 1 },
+				},
+				createCandidate({
+					catchAll,
+					smtpVerificationResult: {
+						status: "rejected",
+						code: 550,
+						message: "Mailbox unavailable",
+					},
+				}),
+			);
+
+			expect(result).toMatchObject({ success: true, confidence: 0 });
 		},
 	);
 

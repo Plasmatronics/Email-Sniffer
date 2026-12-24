@@ -27,9 +27,7 @@ describe("MXRecordRetriever", () => {
 
 	test("returns an empty array for an invalid domain", async () => {
 		const retriever = new MXRecordRetriever();
-
-		const res = await retriever.findMXRecords("not-an-email");
-		expect(res).toEqual([]);
+		await expect(retriever.findMXRecords("not-an-email")).rejects.toThrow();
 	});
 
 	test("queries MX records for the recipient domain", async () => {

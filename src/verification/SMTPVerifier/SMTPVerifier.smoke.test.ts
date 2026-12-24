@@ -22,7 +22,6 @@ describe.skipIf(!recipient)("SMTPVerifier smoke tests", () => {
 			recipient,
 			mxRecords,
 		);
-		console.log({ mxRecords, result });
 
 		expect(["accepted"]).toContain(result.status);
 	}, 20_000);

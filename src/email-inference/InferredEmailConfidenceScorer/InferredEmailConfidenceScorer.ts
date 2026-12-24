@@ -63,7 +63,6 @@ export class InferredEmailConfidenceScorer {
 			),
 		);
 
-		console.log({ score, email: candidate.email, pattern: candidate.pattern });
 		let inferenceResult: EmailInferenceResults;
 		if (score >= this.config.passingScore) {
 			inferenceResult = {

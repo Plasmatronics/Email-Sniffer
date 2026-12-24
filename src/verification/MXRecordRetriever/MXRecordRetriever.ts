@@ -8,12 +8,6 @@ export const MAX_RECORDS = 5;
 export const MIN_RECORDS = 1;
 export const NUM_RECORDS_DEFAULT = 3;
 
-const NO_MX_RECORD_DNS_ERROR_CODES = new Set([
-	"EBADNAME",
-	"ENODATA",
-	"ENOTFOUND",
-]);
-
 export class MXRecordRetriever {
 	private readonly serviceName = "MXRecordRetriever";
 
@@ -39,35 +33,21 @@ export class MXRecordRetriever {
 		childLogger.debug("Starting MX lookup");
 
 		const destinationDomain = extractDomain(domain);
-		if (!destinationDomain) {
-			childLogger.warn(
-				{ durationMs: Date.now() - startTime },
-				"MX lookup failed because the domain is malformed",
-			);
-			return [];
-		}
+		if (!destinationDomain) throw new Error("Domain is not syntatically valid");
 
 		let res: MxRecord[];
 		try {
 			res = await dns.resolveMx(destinationDomain);
 		} catch (error) {
-			if (
-				error instanceof Error &&
-				"code" in error &&
-				NO_MX_RECORD_DNS_ERROR_CODES.has(String(error.code))
-			) {
-				childLogger.debug(
-					{ err: error, durationMs: Date.now() - startTime },
-					"MX lookup failed",
-				);
-				return [];
-			}
-
 			childLogger.error(
 				{ err: error, durationMs: Date.now() - startTime },
 				"MX lookup failed",
 			);
-			throw error;
+
+			throw new Error(
+				`An error occurred whilst searching for MXRecords: ${error instanceof Error ? error.message : "An unknown error has occurred."}`,
+				{ cause: error },
+			);
 		}
 
 		const highestPriorityRecords: string[] = [];
@@ -75,6 +55,9 @@ export class MXRecordRetriever {
 			res.filter((record) => record.exchange !== "." && record.exchange !== ""),
 			(a: MxRecord, b: MxRecord) => a.priority - b.priority,
 		);
+		if (!minHeap.size)
+			throw new Error("No usable MX records found for this domain");
+
 		for (let i = 0; i < this.numRecordsToReturn; i++) {
 			if (minHeap.size) highestPriorityRecords.push(minHeap.pop()!.exchange);
 		}

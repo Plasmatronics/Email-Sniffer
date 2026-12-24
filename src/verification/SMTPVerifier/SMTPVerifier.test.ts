@@ -89,6 +89,16 @@ describe("SMTPVerifier", () => {
 		{ code: 452, message: "insufficient storage", status: "retryable" },
 		{ code: 455, message: "parameters unavailable", status: "retryable" },
 		{ code: 550, message: "mailbox unavailable", status: "rejected" },
+		{
+			code: 550,
+			message: "5.7.1 Delivery not authorized, message refused",
+			status: "error",
+		},
+		{
+			code: 550,
+			message: "Client host [24.90.39.22] BLOCKED using Spamhaus",
+			status: "error",
+		},
 		{ code: 551, message: "user not local", status: "rejected" },
 		{ code: 552, message: "storage exceeded", status: "rejected" },
 		{ code: 553, message: "mailbox not allowed", status: "rejected" },

@@ -27,9 +27,7 @@ describe("MXRecordRetriever", () => {
 
 	test("returns an empty array for an invalid domain", async () => {
 		const retriever = new MXRecordRetriever();
-
-		const res = await retriever.findMXRecords("not-an-email");
-		expect(res).toEqual([]);
+		await expect(retriever.findMXRecords("not-an-email")).rejects.toThrow();
 	});
 
 	test("queries MX records for the recipient domain", async () => {
@@ -76,51 +74,69 @@ describe("MXRecordRetriever", () => {
 		expect(records).toHaveLength(2);
 	});
 
-	test("returns an empty array for an empty MX response", async () => {
+	test("rejects an empty MX response", async () => {
 		resolveMx.mockResolvedValue([]);
 		const retriever = new MXRecordRetriever();
 
-		await expect(retriever.findMXRecords("user@example.com")).resolves.toEqual(
-			[],
+		await expect(retriever.findMXRecords("user@example.com")).rejects.toThrow(
+			"No usable MX records found for this domain",
 		);
 	});
 
 	test.each([
 		{ label: "root-label exchange", exchange: "." },
 		{ label: "empty exchange returned by Node DNS", exchange: "" },
-	])(
-		"returns an empty array for a null MX response with $label",
-		async ({ exchange }) => {
-			resolveMx.mockResolvedValue([{ exchange, priority: 0 }]);
-			const retriever = new MXRecordRetriever();
+	])("rejects a null MX response with $label", async ({ exchange }) => {
+		resolveMx.mockResolvedValue([{ exchange, priority: 0 }]);
+		const retriever = new MXRecordRetriever();
 
-			await expect(
-				retriever.findMXRecords("user@example.com"),
-			).resolves.toEqual([]);
-		},
-	);
+		await expect(retriever.findMXRecords("user@example.com")).rejects.toThrow(
+			"No usable MX records found for this domain",
+		);
+	});
 
-	test.each(["EBADNAME", "ENODATA", "ENOTFOUND"])(
-		"returns an empty array for DNS error %s",
+	test.each(["EBADNAME", "ENODATA", "ENOTFOUND", "ETIMEOUT", "ESERVFAIL"])(
+		"wraps DNS error %s and preserves its cause",
 		async (code) => {
-			resolveMx.mockRejectedValue(
-				Object.assign(new Error("DNS lookup failed"), { code }),
-			);
+			const dnsError = Object.assign(new Error("DNS lookup failed"), { code });
+			resolveMx.mockRejectedValue(dnsError);
 			const retriever = new MXRecordRetriever();
 
 			await expect(
 				retriever.findMXRecords("user@example.com"),
-			).resolves.toEqual([]);
+			).rejects.toMatchObject({
+				message:
+					"An error occurred whilst searching for MXRecords: DNS lookup failed",
+				cause: dnsError,
+			});
 		},
 	);
 
-	test("propagates DNS resolver failures", async () => {
+	test("wraps DNS resolver failures without an error code", async () => {
 		const dnsError = new Error("DNS lookup failed");
 		resolveMx.mockRejectedValue(dnsError);
 		const retriever = new MXRecordRetriever();
 
-		await expect(retriever.findMXRecords("user@example.com")).rejects.toBe(
-			dnsError,
-		);
+		await expect(
+			retriever.findMXRecords("user@example.com"),
+		).rejects.toMatchObject({
+			message:
+				"An error occurred whilst searching for MXRecords: DNS lookup failed",
+			cause: dnsError,
+		});
+	});
+
+	test("wraps non-Error DNS rejections with a fallback message", async () => {
+		const dnsError = "DNS lookup failed";
+		resolveMx.mockRejectedValue(dnsError);
+		const retriever = new MXRecordRetriever();
+
+		await expect(
+			retriever.findMXRecords("user@example.com"),
+		).rejects.toMatchObject({
+			message:
+				"An error occurred whilst searching for MXRecords: An unknown error has occurred.",
+			cause: dnsError,
+		});
 	});
 });

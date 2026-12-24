@@ -50,8 +50,8 @@ export class InferredEmailConfidenceScorer {
 			this.config.weights.domainWeight;
 		const calculateSMTPContribution =
 			this.calculateSMTPContribution(
-				candidate.smtpVerificationResult,
 				candidate.catchAll,
+				candidate.smtpVerificationResult,
 			) * this.config.weights.smtpWeight;
 		const patternFreqContribution =
 			this.calculatePatternContribution(candidate.pattern, topPatterns) *
@@ -116,13 +116,13 @@ export class InferredEmailConfidenceScorer {
 	}
 
 	private calculateSMTPContribution(
-		smtpRes: EmailInferenceCandidate["smtpVerificationResult"],
 		catchAllStatus: EmailInferenceCandidate["catchAll"],
+		smtpVerificationResult: EmailInferenceCandidate["smtpVerificationResult"],
 	) {
-		let score = 0;
-		if (smtpRes.status !== "accepted") return score;
+		if (smtpVerificationResult.status === "rejected") return 0;
 
-		score += 50;
+		let score = 50;
+
 		if (catchAllStatus === "not-catch-all") score += 50;
 		else if (catchAllStatus !== "catch-all") score += 15;
 

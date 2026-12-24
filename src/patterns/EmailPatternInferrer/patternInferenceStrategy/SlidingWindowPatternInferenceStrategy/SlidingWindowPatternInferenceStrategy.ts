@@ -1,4 +1,5 @@
-import { extractLocalPart } from "../../../../utils";
+import { DictionaryClient, PeopleFinder } from "../../../../integrations";
+import { extractLocalPart, normalizeNameWord } from "../../../../utils";
 import {
 	EmailPattern,
 	generateEmailLocalPartMap,
@@ -12,11 +13,14 @@ import {
 export interface SlidingWindowPatternInferenceStrategyConfig {
 	wordRange: number;
 	windowSize: number;
+	patternContextRange: number;
 }
 
 export class SlidingWindowPatternInferenceStrategy implements PatternInferenceStrategy {
 	constructor(
 		private readonly config: SlidingWindowPatternInferenceStrategyConfig,
+		private readonly dictionaryClient: DictionaryClient,
+		private readonly peopleFinder: PeopleFinder,
 	) {}
 
 	findPattern(context: PatternInferenceContext): PatternInference | undefined {
@@ -51,7 +55,17 @@ export class SlidingWindowPatternInferenceStrategy implements PatternInferenceSt
 						lastName,
 						emailLocalPart,
 					);
-					if (pattern) return { pattern, email, patternEligible };
+					if (!pattern) continue;
+
+					const candidateContext = this.getCandidateContext(
+						chunkedDocument,
+						backwardL,
+						backwardR,
+					);
+					if (this.isNoiseCandidate(firstName, lastName, candidateContext))
+						continue;
+
+					return { pattern, email, patternEligible };
 				}
 
 				backwardL--;
@@ -68,7 +82,17 @@ export class SlidingWindowPatternInferenceStrategy implements PatternInferenceSt
 						lastName,
 						emailLocalPart,
 					);
-					if (pattern) return { pattern, email, patternEligible };
+					if (!pattern) continue;
+
+					const candidateContext = this.getCandidateContext(
+						chunkedDocument,
+						forwardL,
+						forwardR,
+					);
+					if (this.isNoiseCandidate(firstName, lastName, candidateContext))
+						continue;
+
+					return { pattern, email, patternEligible };
 				}
 
 				forwardL++;
@@ -83,15 +107,7 @@ export class SlidingWindowPatternInferenceStrategy implements PatternInferenceSt
 		words: string[],
 		direction: "backward" | "forward",
 	): [string, string][] {
-		const cleanedWords = words
-			.map((word) =>
-				word
-					.normalize("NFD")
-					.replace(/[\u0300-\u036f]/g, "")
-					.toLowerCase()
-					.replace(/[^a-z]/g, ""),
-			)
-			.filter(Boolean);
+		const cleanedWords = words.map(normalizeNameWord).filter(Boolean);
 
 		const candidatePairs: Array<{
 			firstIndex: number;
@@ -151,5 +167,39 @@ export class SlidingWindowPatternInferenceStrategy implements PatternInferenceSt
 		}
 
 		return undefined;
+	}
+
+	private isNoiseCandidate(
+		firstName: string,
+		lastName: string,
+		candidateContext: string,
+	): boolean {
+		if (
+			!this.dictionaryClient.hasWord(firstName) ||
+			!this.dictionaryClient.hasWord(lastName)
+		)
+			return false;
+
+		return !this.peopleFinder.includesPerson(
+			firstName,
+			lastName,
+			candidateContext,
+		);
+	}
+
+	private getCandidateContext(
+		chunkedDocument: string[],
+		windowLeft: number,
+		windowRight: number,
+	): string {
+		return chunkedDocument
+			.slice(
+				Math.max(0, windowLeft - this.config.patternContextRange),
+				Math.min(
+					chunkedDocument.length,
+					windowRight + this.config.patternContextRange + 1,
+				),
+			)
+			.join(" ");
 	}
 }

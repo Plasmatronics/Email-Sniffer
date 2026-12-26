@@ -43,7 +43,6 @@ export class WebPatternFinder implements PatternFinderStrategy {
 				serpConducted,
 			} = domainSearchResults;
 			if (serpConducted) {
-				console.log({ patternFreq, rankedDomains });
 				childLogger.debug("Serp previously conducted");
 
 				const scoredCandidate = await this.scoreEvidence(

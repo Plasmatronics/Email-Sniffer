@@ -157,7 +157,43 @@ describe("WebPatternFinder", () => {
 		);
 	});
 
-	test("does not repeat web search when SERP was already conducted", async () => {
+	test("reuses existing evidence without repeating a previously conducted SERP", async () => {
+		const {
+			finder,
+			collect,
+			aggregateEvidence,
+			aggregateResults,
+			verify,
+			score,
+		} = createFinder();
+		const patternFreq = new Map<KnownEmailPattern, number>([
+			[EmailPattern.FirstNameDotLastName, 3],
+		]);
+
+		const result = await finder.findPatterns(
+			createSearchResults({ serpConducted: true, patternFreq }),
+			createRequest(),
+		);
+
+		expect(result).toMatchObject({
+			success: true,
+			inferredEmail: "alice.smith@example.com",
+			pattern: EmailPattern.FirstNameDotLastName,
+		});
+		expect(collect).not.toHaveBeenCalled();
+		expect(aggregateEvidence).not.toHaveBeenCalled();
+		expect(aggregateResults).not.toHaveBeenCalled();
+		expect(verify).toHaveBeenCalledWith("alice.smith@example.com", MX_RECORDS);
+		expect(score).toHaveBeenCalledWith(
+			expect.objectContaining({
+				email: "alice.smith@example.com",
+				smtpVerificationResult: ACCEPTED,
+			}),
+			patternFreq,
+		);
+	});
+
+	test("returns failure when previously searched evidence has no pattern", async () => {
 		const { finder, collect } = createFinder();
 
 		const result = await finder.findPatterns(
@@ -165,27 +201,59 @@ describe("WebPatternFinder", () => {
 			createRequest(),
 		);
 
-		expect(result).toMatchObject({ success: false });
+		expect(result).toMatchObject({
+			success: false,
+			reason: expect.stringContaining(
+				"Could not retrieve top pattern or domain result",
+			),
+		});
 		expect(collect).not.toHaveBeenCalled();
 	});
 
-	test("returns failure when the scorer rejects the candidate", async () => {
-		const { finder, score } = createFinder();
-		score.mockReturnValue({
-			success: false,
-			reason: "score below threshold",
-		});
+	test("returns failure when previously searched evidence has no eligible domain", async () => {
+		const { finder, collect } = createFinder();
 
 		const result = await finder.findPatterns(
-			createSearchResults(),
+			createSearchResults({
+				serpConducted: true,
+				domainResults: [createDomainResult({ catchAll: "not-catch-all" })],
+				patternFreq: new Map([[EmailPattern.FirstNameDotLastName, 3]]),
+			}),
 			createRequest(),
 		);
 
 		expect(result).toMatchObject({
 			success: false,
-			reason: expect.stringContaining("No suitable candidates found"),
+			reason: expect.stringContaining(
+				"Could not retrieve top pattern or domain result",
+			),
 		});
+		expect(collect).not.toHaveBeenCalled();
 	});
+
+	test.each([false, true])(
+		"returns failure when the scorer rejects the candidate (serpConducted: %s)",
+		async (serpConducted) => {
+			const { finder, score } = createFinder();
+			score.mockReturnValue({
+				success: false,
+				reason: "score below threshold",
+			});
+
+			const result = await finder.findPatterns(
+				createSearchResults({
+					serpConducted,
+					patternFreq: new Map([[EmailPattern.FirstNameDotLastName, 3]]),
+				}),
+				createRequest(),
+			);
+
+			expect(result).toMatchObject({
+				success: false,
+				reason: expect.stringContaining("No suitable candidates found"),
+			});
+		},
+	);
 
 	test("passes the combined pattern frequencies to the scorer", async () => {
 		const originalPatternFreq = new Map<KnownEmailPattern, number>([

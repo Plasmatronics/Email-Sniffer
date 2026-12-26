@@ -9,10 +9,11 @@ import {
 	DomainResultAndPatternAggregator,
 	InferredEmailConfidenceScorer,
 } from "../../email-inference";
-import { DomainSearchResults } from "../../domain";
+import { DomainResult, DomainSearchResults } from "../../domain";
 import { PatternFinderStrategy } from "../patternSearchStrategy.types";
 import { WebSearchCollector } from "../../evidence";
 import { getRankedDomains } from "../../utils";
+import { Logger } from "pino";
 
 export class WebPatternFinder implements PatternFinderStrategy {
 	private readonly serviceName = "WebPatternFinder";
@@ -41,13 +42,22 @@ export class WebPatternFinder implements PatternFinderStrategy {
 				domainResults: rankedDomains,
 				serpConducted,
 			} = domainSearchResults;
-			if (serpConducted) throw new Error("Serp previously conducted");
+			if (serpConducted) {
+				childLogger.debug("Serp previously conducted");
 
-			const { firstName, lastName, companyUrl } = inferenceReq;
+				const scoredCandidate = await this.scoreEvidence(
+					rankedDomains,
+					patternFreq,
+					inferenceReq,
+					childLogger,
+					startTime,
+				);
+				return scoredCandidate;
+			}
 
 			const webSearchEmailEvidence =
 				await this.webSearchEvidenceCollector.collect({
-					companyUrl: companyUrl,
+					companyUrl: inferenceReq.companyUrl,
 					topChoiceDomain: rankedDomains[0]?.domain,
 				});
 			const webSearchAggregation =
@@ -64,42 +74,13 @@ export class WebPatternFinder implements PatternFinderStrategy {
 				combinedAggregation.domainResults,
 			);
 			const updatedPatternFreq = combinedAggregation.patternFreq;
-			const pattern = this.getMostPopularPattern(updatedPatternFreq);
-			const topCatchAllDomainResult = reRankedDomains.find(
-				(rankedDomain) => rankedDomain.catchAll !== "not-catch-all",
-			);
-			if (!pattern || !topCatchAllDomainResult)
-				throw new Error("Could not retrieve top pattern or domain result");
 
-			const emailLocalPart = generateEmailLocalPartMap[pattern](
-				firstName,
-				lastName,
-			);
-			const inferredEmail =
-				`${emailLocalPart}@${topCatchAllDomainResult.domain}`.toLowerCase();
-			const scoredCandidate =
-				this.inferredEmailConfidenceScorer.scoreSingleCandidate(
-					{
-						catchAll: topCatchAllDomainResult.catchAll,
-						domainConfidence: topCatchAllDomainResult.domainConfidence,
-						smtpVerificationResult: await this.smtpVerifier.verify(
-							inferredEmail,
-							topCatchAllDomainResult.mxRecords,
-						),
-						pattern,
-						email: inferredEmail,
-					},
-					updatedPatternFreq,
-				);
-			if (!scoredCandidate.success)
-				throw new Error("No suitable candidates found");
-
-			childLogger.info(
-				{
-					confidence: scoredCandidate.confidence,
-					durationMs: Date.now() - startTime,
-				},
-				"Acceptable candidate found",
+			const scoredCandidate = await this.scoreEvidence(
+				reRankedDomains,
+				updatedPatternFreq,
+				inferenceReq,
+				childLogger,
+				startTime,
 			);
 			return scoredCandidate;
 		} catch (err: unknown) {
@@ -111,6 +92,56 @@ export class WebPatternFinder implements PatternFinderStrategy {
 				reason,
 			};
 		}
+	}
+
+	private async scoreEvidence(
+		domainResults: DomainResult[],
+		patternMap: Map<KnownEmailPattern, number>,
+		inferenceReq: EmailInferenceRequest,
+		logger: Logger,
+		startTime: number,
+	) {
+		const pattern = this.getMostPopularPattern(patternMap);
+		const topCatchAllDomainResult = domainResults.find(
+			(rankedDomain) => rankedDomain.catchAll !== "not-catch-all",
+		);
+
+		if (!pattern || !topCatchAllDomainResult)
+			throw new Error("Could not retrieve top pattern or domain result");
+
+		const emailLocalPart = generateEmailLocalPartMap[pattern](
+			inferenceReq.firstName,
+			inferenceReq.lastName,
+		);
+		const inferredEmail =
+			`${emailLocalPart}@${topCatchAllDomainResult.domain}`.toLowerCase();
+		const scoredCandidate =
+			this.inferredEmailConfidenceScorer.scoreSingleCandidate(
+				{
+					catchAll: topCatchAllDomainResult.catchAll,
+					domainConfidence: topCatchAllDomainResult.domainConfidence,
+					smtpVerificationResult: await this.smtpVerifier.verify(
+						inferredEmail,
+						topCatchAllDomainResult.mxRecords,
+					),
+					pattern,
+					email: inferredEmail,
+				},
+				patternMap,
+			);
+
+		if (!scoredCandidate.success)
+			throw new Error("No suitable candidates found");
+
+		logger.info(
+			{
+				confidence: scoredCandidate.confidence,
+				durationMs: Date.now() - startTime,
+			},
+			"Acceptable candidate found",
+		);
+
+		return scoredCandidate;
 	}
 
 	private getMostPopularPattern(

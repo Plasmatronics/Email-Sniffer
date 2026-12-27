@@ -31,7 +31,7 @@ export class DomainConfidenceScorer {
 		private domainConfidenceScorerConfig: DomainConfidenceScorerConfig = DEFAULT_DOMAIN_CONFIDENCE_SCORER_CONFIG,
 	) {}
 
-	validateDomain(
+	scoreObservation(
 		source: string,
 		domain: string,
 		companyUrl: string,

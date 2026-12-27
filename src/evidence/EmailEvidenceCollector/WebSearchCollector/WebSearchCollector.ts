@@ -95,7 +95,7 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 					const domain = extractDomain(email);
 
 					const validationResults =
-						this.dependencies.domainConfidenceScorer.validateDomain(
+						this.dependencies.domainConfidenceScorer.scoreObservation(
 							res.link,
 							domain,
 							normalizedCompanyUrl,

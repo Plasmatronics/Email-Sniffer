@@ -31,7 +31,8 @@ describe("DomainConfidenceScorer", () => {
 		const scorer = new DomainConfidenceScorer(config);
 
 		return {
-			validateDomain: () => scorer.validateDomain(source, domain, companyUrl),
+			scoreObservation: () =>
+				scorer.scoreObservation(source, domain, companyUrl),
 		};
 	}
 
@@ -41,7 +42,7 @@ describe("DomainConfidenceScorer", () => {
 			domain: "wonderlabs.com",
 		});
 
-		expect(validator.validateDomain()).toEqual({
+		expect(validator.scoreObservation()).toEqual({
 			domainConfidence: 100,
 			domain: "wonderlabs.com",
 			verificationResult: VerificationResult.Pass,
@@ -55,13 +56,13 @@ describe("DomainConfidenceScorer", () => {
 			companyUrl: "https://x.co",
 		});
 
-		expect(validator.validateDomain().domainConfidence).toBe(100);
+		expect(validator.scoreObservation().domainConfidence).toBe(100);
 	});
 
 	test("combines a trusted source-page score with a qualifying substring match", () => {
 		const validator = createValidator();
 
-		expect(validator.validateDomain()).toEqual({
+		expect(validator.scoreObservation()).toEqual({
 			domainConfidence: 75,
 			domain: "wonder.com",
 			verificationResult: VerificationResult.Pass,
@@ -75,7 +76,7 @@ describe("DomainConfidenceScorer", () => {
 			companyUrl: COMPANY_URL,
 		});
 
-		expect(validator.validateDomain().domainConfidence).toBe(
+		expect(validator.scoreObservation().domainConfidence).toBe(
 			FOUND_ON_COMPANY_PAGE_MIN_SCORE,
 		);
 	});
@@ -86,13 +87,13 @@ describe("DomainConfidenceScorer", () => {
 			domain: "notAMatch.com",
 		});
 
-		expect(validator.validateDomain().domainConfidence).toBe(0);
+		expect(validator.scoreObservation().domainConfidence).toBe(0);
 	});
 
 	test("preserves source confidence when the domains do not overlap enough", () => {
 		const validator = createValidator({ domain: "acme.com" });
 
-		expect(validator.validateDomain().domainConfidence).toBe(50);
+		expect(validator.scoreObservation().domainConfidence).toBe(50);
 	});
 
 	test("honors a custom substring-match threshold", () => {
@@ -105,7 +106,7 @@ describe("DomainConfidenceScorer", () => {
 			},
 		});
 
-		expect(validator.validateDomain().domainConfidence).toBe(0);
+		expect(validator.scoreObservation().domainConfidence).toBe(0);
 	});
 
 	test("honors a custom overall pass threshold", () => {
@@ -117,7 +118,7 @@ describe("DomainConfidenceScorer", () => {
 			},
 		});
 
-		expect(validator.validateDomain().verificationResult).toBe(
+		expect(validator.scoreObservation().verificationResult).toBe(
 			VerificationResult.Uncertain,
 		);
 	});
@@ -131,7 +132,7 @@ describe("DomainConfidenceScorer", () => {
 			},
 		});
 
-		expect(validator.validateDomain().verificationResult).toBe(
+		expect(validator.scoreObservation().verificationResult).toBe(
 			VerificationResult.Fail,
 		);
 	});
@@ -143,14 +144,14 @@ describe("DomainConfidenceScorer", () => {
 			companyUrl: "https://wonderlabs.co.uk",
 		});
 
-		expect(validator.validateDomain().domainConfidence).toBe(100);
+		expect(validator.scoreObservation().domainConfidence).toBe(100);
 	});
 
 	test("returns a failed validation result for an invalid candidate domain", () => {
 		vi.spyOn(console, "warn").mockImplementation(() => {});
 		const validator = createValidator({ domain: "not-a-domain" });
 
-		expect(validator.validateDomain()).toEqual({
+		expect(validator.scoreObservation()).toEqual({
 			domainConfidence: 0,
 			domain: "not-a-domain",
 			verificationResult: VerificationResult.Fail,
@@ -163,7 +164,7 @@ describe("DomainConfidenceScorer", () => {
 			domain: "unrelateddomain.com",
 		});
 
-		expect(validator.validateDomain().domainConfidence).toBe(50);
+		expect(validator.scoreObservation().domainConfidence).toBe(50);
 	});
 
 	test("uses the minimum source score for an unknown company-page path", () => {
@@ -172,7 +173,7 @@ describe("DomainConfidenceScorer", () => {
 			domain: "unrelateddomain.com",
 		});
 
-		expect(validator.validateDomain().domainConfidence).toBe(
+		expect(validator.scoreObservation().domainConfidence).toBe(
 			FOUND_ON_COMPANY_PAGE_MIN_SCORE,
 		);
 	});
@@ -184,7 +185,7 @@ describe("DomainConfidenceScorer", () => {
 			domain: "unrelateddomain.com",
 		});
 
-		expect(validator.validateDomain()).toEqual({
+		expect(validator.scoreObservation()).toEqual({
 			domainConfidence: 0,
 			domain: "unrelateddomain.com",
 			verificationResult: VerificationResult.Fail,
@@ -195,7 +196,7 @@ describe("DomainConfidenceScorer", () => {
 		vi.spyOn(console, "warn").mockImplementation(() => {});
 		const validator = createValidator({ companyUrl: "not-a-valid-url" });
 
-		expect(validator.validateDomain()).toEqual({
+		expect(validator.scoreObservation()).toEqual({
 			domainConfidence: 0,
 			domain: "wonder.com",
 			verificationResult: VerificationResult.Fail,
@@ -207,7 +208,7 @@ describe("DomainConfidenceScorer", () => {
 			source: "unrelateddomain.com",
 		});
 
-		const res = validator.validateDomain();
+		const res = validator.scoreObservation();
 
 		expect(res.verificationResult).toEqual(VerificationResult.Uncertain);
 	});
@@ -225,6 +226,6 @@ describe("DomainConfidenceScorer", () => {
 			domain: "unrelateddomain.com",
 		});
 
-		expect(validator.validateDomain().domainConfidence).toBe(expected);
+		expect(validator.scoreObservation().domainConfidence).toBe(expected);
 	});
 });

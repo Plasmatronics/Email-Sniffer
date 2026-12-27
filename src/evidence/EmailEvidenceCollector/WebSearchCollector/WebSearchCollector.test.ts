@@ -59,7 +59,7 @@ function createCollector(numPagesToSearch = 1) {
 
 	const fetchResults = vi.spyOn(webSearcher, "fetchResults");
 	const crawl = vi.spyOn(websiteCrawler, "crawl");
-	const validateDomain = vi.spyOn(domainConfidenceScorer, "validateDomain");
+	const scoreObservation = vi.spyOn(domainConfidenceScorer, "scoreObservation");
 
 	return {
 		collector: new WebSearchCollector(
@@ -73,7 +73,7 @@ function createCollector(numPagesToSearch = 1) {
 
 		fetchResults,
 		crawl,
-		validateDomain,
+		scoreObservation,
 	};
 }
 
@@ -103,11 +103,11 @@ describe("WebSearchCollector", () => {
 	});
 
 	test("collects passing evidence from each search result", async () => {
-		const { collector, fetchResults, crawl, validateDomain } =
+		const { collector, fetchResults, crawl, scoreObservation } =
 			createCollector();
 		fetchResults.mockResolvedValue([searchResult]);
 		crawl.mockResolvedValue({ [SEARCH_URL]: passingInference() });
-		validateDomain.mockReturnValue(passValidation("example.com"));
+		scoreObservation.mockReturnValue(passValidation("example.com"));
 
 		await expect(
 			collector.collect({
@@ -129,7 +129,7 @@ describe("WebSearchCollector", () => {
 			maxPages: 1,
 			...DEFAULT_WEBSITE_FETCHER_CONFIG,
 		});
-		expect(validateDomain).toHaveBeenCalledWith(
+		expect(scoreObservation).toHaveBeenCalledWith(
 			SEARCH_URL,
 			"example.com",
 			"example.com",
@@ -137,7 +137,7 @@ describe("WebSearchCollector", () => {
 	});
 
 	test("passes multiple pages to search and collects evidence from all results", async () => {
-		const { collector, fetchResults, crawl, validateDomain } =
+		const { collector, fetchResults, crawl, scoreObservation } =
 			createCollector(3);
 		const secondSearchResult = {
 			...searchResult,
@@ -150,7 +150,7 @@ describe("WebSearchCollector", () => {
 			.mockResolvedValueOnce({
 				[SECOND_SEARCH_URL]: passingInference("bob@example.com"),
 			});
-		validateDomain.mockReturnValue(passValidation("example.com"));
+		scoreObservation.mockReturnValue(passValidation("example.com"));
 
 		await expect(
 			collector.collect({
@@ -238,7 +238,7 @@ describe("WebSearchCollector", () => {
 	});
 
 	test("keeps successful evidence when another result fails", async () => {
-		const { collector, fetchResults, crawl, validateDomain } =
+		const { collector, fetchResults, crawl, scoreObservation } =
 			createCollector();
 		const failedUrl = "https://example.com/broken.pdf";
 		fetchResults.mockResolvedValue([
@@ -248,7 +248,7 @@ describe("WebSearchCollector", () => {
 		crawl
 			.mockResolvedValueOnce({ [SEARCH_URL]: passingInference() })
 			.mockRejectedValueOnce(new Error("crawl failed"));
-		validateDomain.mockReturnValue(passValidation("example.com"));
+		scoreObservation.mockReturnValue(passValidation("example.com"));
 		const warn = vi.spyOn(logger, "warn").mockImplementation(() => logger);
 
 		await expect(
@@ -270,7 +270,7 @@ describe("WebSearchCollector", () => {
 	});
 
 	test("continues after a non-passing email and collects later passing emails", async () => {
-		const { collector, fetchResults, crawl, validateDomain } =
+		const { collector, fetchResults, crawl, scoreObservation } =
 			createCollector();
 		const inferredResults: PatternInference[] = [
 			{
@@ -286,7 +286,7 @@ describe("WebSearchCollector", () => {
 		];
 		fetchResults.mockResolvedValue([searchResult]);
 		crawl.mockResolvedValue({ [SEARCH_URL]: inferredResults });
-		validateDomain.mockImplementation((_source, domain) =>
+		scoreObservation.mockImplementation((_source, domain) =>
 			domain === "example.com"
 				? passValidation(domain)
 				: failValidation(domain),

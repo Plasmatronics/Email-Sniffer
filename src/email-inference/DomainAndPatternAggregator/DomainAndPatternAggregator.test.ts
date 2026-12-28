@@ -98,10 +98,10 @@ describe("DomainAndPatternAggregator", () => {
 		expect(result.domainResults[0].catchAll).toBe("conflicting");
 	});
 
-	test("aggregates evidence by domain with count and most trusted source", async () => {
+	test("aggregates evidence by domain with count and most trusted source", () => {
 		const aggregator = new DomainAndPatternAggregator();
 
-		const result = await aggregator.aggregateEvidence(
+		const result = aggregator.aggregateEvidence(
 			[
 				createEvidence({
 					email: "alice@example.com",
@@ -141,10 +141,10 @@ describe("DomainAndPatternAggregator", () => {
 		);
 	});
 
-	test("keeps latest source when source confidence ties", async () => {
+	test("keeps latest source when source confidence ties", () => {
 		const aggregator = new DomainAndPatternAggregator();
 
-		const result = await aggregator.aggregateEvidence(
+		const result = aggregator.aggregateEvidence(
 			[
 				createEvidence({
 					email: "alice@example.com",
@@ -163,10 +163,10 @@ describe("DomainAndPatternAggregator", () => {
 		);
 	});
 
-	test("counts unknown-pattern evidence without adding it to pattern frequencies", async () => {
+	test("counts unknown-pattern evidence without adding it to pattern frequencies", () => {
 		const aggregator = new DomainAndPatternAggregator();
 
-		const result = await aggregator.aggregateEvidence(
+		const result = aggregator.aggregateEvidence(
 			[
 				createEvidence({
 					email: "unknown@example.com",
@@ -178,14 +178,15 @@ describe("DomainAndPatternAggregator", () => {
 		);
 
 		expect(result.domainObservations.get("example.com")?.count).toBe(2);
+		//@ts-expect-error Allow "Unknown" check for unit testing purposes
 		expect(result.patternFreq.get(EmailPattern.Unknown)).toBeUndefined();
 		expect(result.patternFreq.get(EmailPattern.FirstName)).toBe(1);
 	});
 
-	test("counts ineligible evidence for domain but not pattern frequency", async () => {
+	test("counts ineligible evidence for domain but not pattern frequency", () => {
 		const aggregator = new DomainAndPatternAggregator();
 
-		const result = await aggregator.aggregateEvidence(
+		const result = aggregator.aggregateEvidence(
 			[
 				createEvidence({
 					email: "privacy@example.com",
@@ -201,10 +202,10 @@ describe("DomainAndPatternAggregator", () => {
 		expect(result.patternFreq.get(EmailPattern.FirstName)).toBe(1);
 	});
 
-	test("skips evidence whose email has no extractable domain", async () => {
+	test("skips evidence whose email has no extractable domain", () => {
 		const aggregator = new DomainAndPatternAggregator();
 
-		const result = await aggregator.aggregateEvidence(
+		const result = aggregator.aggregateEvidence(
 			[createEvidence({ email: "invalid-email" })],
 			COMPANY_URL,
 		);

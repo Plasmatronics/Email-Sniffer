@@ -4,28 +4,14 @@ import { logger } from "../../infrastructure";
 import { EmailPattern, KnownEmailPattern } from "../../patterns";
 import {
 	AggregatedCatchAllStatus,
-	DomainObservation,
 	DomainResult,
 	VerificationResult,
 } from "../../domain";
-
-export interface AggregatedEvidence {
-	patternFreq: Map<KnownEmailPattern, number>;
-	domainObservations: Map<string, AggregatedDomainObservations>;
-}
-
-export interface AggregatedDomainObservations extends DomainObservation {
-	count: number;
-}
-
-export interface AggregatedResults {
-	patternFreq: Map<KnownEmailPattern, number>;
-	domainResults: DomainResult[];
-}
-
-export interface EmailEvidenceWithCount extends EmailEvidence {
-	count: number;
-}
+import {
+	AggregatedDomainObservations,
+	AggregatedEvidence,
+	AggregatedResults,
+} from "./DomainAndPatternAggregator.types";
 
 export class DomainAndPatternAggregator {
 	private readonly serviceName = "DomainAndPatternAggregator";
@@ -64,10 +50,10 @@ export class DomainAndPatternAggregator {
 		};
 	}
 
-	async aggregateEvidence(
+	aggregateEvidence(
 		evidence: EmailEvidence[],
 		companyUrl: string,
-	): Promise<AggregatedEvidence> {
+	): AggregatedEvidence {
 		const startTime = Date.now();
 		const childLogger = logger.child({
 			serviceName: this.serviceName,

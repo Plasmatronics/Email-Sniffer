@@ -156,6 +156,88 @@ describe("DomainFinder", () => {
 		);
 	});
 
+	test("falls back to SERP when website domains are all unpassable", async () => {
+		const {
+			finder,
+			companyWebsiteCollector,
+			webSearchCollector,
+			aggregator,
+			mxRecordRetriever,
+			domainConfidenceScorer,
+		} = createFinder();
+		const websiteEvidence = [createEvidence(COMPANY_URL + "/contact")];
+		const searchEvidence = [createEvidence("https://search.example/result")];
+		vi.mocked(companyWebsiteCollector.collect).mockResolvedValue(
+			websiteEvidence,
+		);
+		vi.mocked(webSearchCollector.collect).mockResolvedValue(searchEvidence);
+		vi.mocked(aggregator.aggregateEvidence)
+			.mockReturnValueOnce(aggregation([observation("weak.example", 1)]))
+			.mockReturnValueOnce(aggregation([observation("strong.example", 1)]));
+		vi.mocked(mxRecordRetriever.findMXRecords).mockResolvedValue([]);
+		vi.mocked(domainConfidenceScorer.scoreDomain)
+			.mockReturnValueOnce({
+				domainConfidence: 40,
+				verificationResult: VerificationResult.Fail,
+			})
+			.mockReturnValueOnce({
+				domainConfidence: 85,
+				verificationResult: VerificationResult.Pass,
+			});
+
+		await expect(finder.findDomains(COMPANY_URL)).resolves.toMatchObject({
+			serpConducted: true,
+			domainResults: [
+				{
+					domain: "strong.example",
+					verificationResult: VerificationResult.Pass,
+				},
+			],
+		});
+		expect(aggregator.aggregateEvidence).toHaveBeenCalledTimes(2);
+		expect(aggregator.aggregateEvidence).toHaveBeenNthCalledWith(
+			2,
+			[...searchEvidence, ...websiteEvidence],
+			COMPANY_URL,
+		);
+	});
+
+	test("fails when neither website nor SERP finds a passable domain", async () => {
+		const {
+			finder,
+			companyWebsiteCollector,
+			webSearchCollector,
+			aggregator,
+			mxRecordRetriever,
+			domainConfidenceScorer,
+		} = createFinder();
+		const searchEvidence = [createEvidence("https://search.example/result")];
+		vi.mocked(companyWebsiteCollector.collect).mockResolvedValue([
+			createEvidence(COMPANY_URL + "/contact"),
+		]);
+		vi.mocked(webSearchCollector.collect).mockResolvedValue(searchEvidence);
+		vi.mocked(aggregator.aggregateEvidence).mockReturnValue(
+			aggregation([observation("weak.example", 1)]),
+		);
+		vi.mocked(mxRecordRetriever.findMXRecords).mockResolvedValue([]);
+		vi.mocked(domainConfidenceScorer.scoreDomain).mockReturnValue({
+			domainConfidence: 40,
+			verificationResult: VerificationResult.Fail,
+		});
+
+		await expect(finder.findDomains(COMPANY_URL)).rejects.toMatchObject({
+			message: "Failed to find domain information",
+			cause: expect.objectContaining({
+				message: expect.stringContaining(
+					"Unable to retrieve any passing domain results",
+				),
+			}),
+		});
+		expect(webSearchCollector.collect).toHaveBeenCalledWith({
+			companyUrl: COMPANY_URL,
+		});
+	});
+
 	test("ranks scored results and returns the remainder separately", async () => {
 		const {
 			finder,

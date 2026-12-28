@@ -13,7 +13,10 @@ import { logger } from "../../infrastructure";
 import { getRankedDomains } from "../../utils";
 import { DomainResult } from "./DomainFinder.types";
 import { MXRecordRetriever } from "../../verification";
-import { DomainConfidenceScorer } from "../DomainConfidenceScorer";
+import {
+	DomainConfidenceScorer,
+	VerificationResult,
+} from "../DomainConfidenceScorer";
 
 export interface DomainFinderConfig {
 	numDomainsToReturn: number;
@@ -108,6 +111,8 @@ export class DomainFinder {
 				domainObservations,
 				childLogger,
 			);
+
+			let containsPassableDomain = false;
 			const domainResults: DomainResult[] = preScoreDomainResults.map(
 				(domainInfo) => {
 					const { domainConfidence, verificationResult } =
@@ -119,6 +124,8 @@ export class DomainFinder {
 							totalDomainsSeen,
 							!!domainInfo.mxRecords.length,
 						);
+					if (verificationResult === VerificationResult.Pass)
+						containsPassableDomain = true;
 
 					return {
 						...domainInfo,
@@ -128,8 +135,8 @@ export class DomainFinder {
 				},
 			);
 
-			if (!domainResults.length)
-				throw new Error("Unable to retrieve any domain results");
+			if (!domainResults.length || !containsPassableDomain)
+				throw new Error("Unable to retrieve any passing domain results");
 
 			const rankedCandidates = getRankedDomains(domainResults);
 			const topDomainResults = rankedCandidates.slice(

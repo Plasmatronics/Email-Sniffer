@@ -12,6 +12,5 @@ export interface DomainConfidenceScorerConfig {
 
 export enum VerificationResult {
 	Pass,
-	Uncertain,
 	Fail,
 }

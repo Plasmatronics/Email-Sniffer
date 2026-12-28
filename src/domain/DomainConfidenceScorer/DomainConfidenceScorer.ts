@@ -3,16 +3,14 @@ import {
 	VerificationResult,
 	VerifiedDomainData,
 } from "./DomainConfidenceScorer.types";
-import { TRUSTED_PAGE_PATHS } from "./trustedPagePaths";
 import {
 	clampScore,
 	normalizeWeights,
-	getKeywordsFromUrl,
+	getSourceConfidence,
 	getSecondLevelDomain,
-	getUrlWeightFromKeywords,
 } from "../../utils";
 import { logger } from "../../infrastructure";
-import { Logger } from "pino";
+import type { Logger } from "pino";
 
 export interface DomainScorerWeights {
 	sourceWeight: number;
@@ -25,9 +23,8 @@ export interface DomainConfidenceScorerConfig {
 	weights: DomainScorerWeights;
 }
 
-const MIN_ALLOWABLE_DOMAIN_LENGTH = 3;
 const MAX_SCORE = 100;
-export const FOUND_ON_COMPANY_PAGE_MIN_SCORE = 30;
+const MIN_ALLOWABLE_DOMAIN_LENGTH = 3;
 
 const FREQUENCY_CONFIDENCE_EXPONENT = 3;
 const ASYMPTOTIC_SAMPLE_SIZE_FACTOR = 0.65;
@@ -82,12 +79,8 @@ export class DomainConfidenceScorer {
 		} = validatedRequest;
 
 		const sourceContribution =
-			this.calculateSourceContribution(
-				source,
-				normalizedSourceDomain,
-				normalizedCompanyDomain,
-				childLogger,
-			) * this.config.weights.sourceWeight;
+			getSourceConfidence(source, companyUrl) *
+			this.config.weights.sourceWeight;
 		const frequencyContribution =
 			this.calculateFrequencyContribution(
 				timesEncountered,
@@ -164,39 +157,6 @@ export class DomainConfidenceScorer {
 			return VerificationResult.Pass;
 
 		return VerificationResult.Fail;
-	}
-
-	private calculateSourceContribution(
-		source: string,
-		normalizedSourceDomain: string,
-		normalizedCompanyDomain: string,
-		childLogger: Logger,
-	): number {
-		return normalizedSourceDomain === normalizedCompanyDomain
-			? this.getUrlConfidenceScore(source, childLogger)
-			: 0;
-	}
-
-	private getUrlConfidenceScore(url: string, childLogger: Logger): number {
-		try {
-			const trimmedUrl = url.trim();
-			const absoluteUrl = trimmedUrl.startsWith("//")
-				? `https:${trimmedUrl}`
-				: /^[a-z][a-z\d+.-]*:\/\//i.test(trimmedUrl)
-					? trimmedUrl
-					: `https://${trimmedUrl}`;
-			const keywords = getKeywordsFromUrl(absoluteUrl);
-			const urlConfidenceScore = getUrlWeightFromKeywords(
-				keywords,
-				TRUSTED_PAGE_PATHS,
-			);
-
-			return Math.max(FOUND_ON_COMPANY_PAGE_MIN_SCORE, urlConfidenceScore);
-		} catch (err: unknown) {
-			childLogger.warn({ err }, "Failed to get URL Confidence Score");
-
-			return 0;
-		}
 	}
 
 	private calculateFrequencyContribution(

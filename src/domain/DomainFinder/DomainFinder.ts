@@ -1,7 +1,8 @@
 import { Logger } from "pino";
 import {
-	DomainAndPatternAggregation,
-	DomainResultAndPatternAggregator,
+	AggregatedDomainObservations,
+	AggregatedResults,
+	DomainAndPatternAggregator,
 } from "../../email-inference";
 import {
 	CompanyWebsiteCollector,
@@ -10,13 +11,17 @@ import {
 } from "../../evidence";
 import { logger } from "../../infrastructure";
 import { getRankedDomains } from "../../utils";
+import { DomainResult } from "./DomainFinder.types";
+import { MXRecordRetriever } from "../../verification";
+import { DomainConfidenceScorer } from "../DomainConfidenceScorer";
 
 export interface DomainFinderConfig {
 	numDomainsToReturn: number;
 }
 
-export interface DomainSearchResults extends DomainAndPatternAggregation {
+export interface DomainSearchResults extends AggregatedResults {
 	serpConducted: boolean;
+	remainingDomainResults: DomainResult[];
 }
 
 export class DomainFinder {
@@ -24,9 +29,11 @@ export class DomainFinder {
 
 	constructor(
 		private companyWebsiteEmailEvidenceCollector: CompanyWebsiteCollector,
-		private domainResultAndPatternAggregator: DomainResultAndPatternAggregator,
+		private domainResultAndPatternAggregator: DomainAndPatternAggregator,
 		private webSearchEmailEvidenceCollector: WebSearchCollector,
-		private domainFinderConfig: DomainFinderConfig,
+		private mxRecordRetriever: MXRecordRetriever,
+		private domainConfidenceScorer: DomainConfidenceScorer,
+		private config: DomainFinderConfig,
 	) {}
 
 	async findDomains(companyUrl: string): Promise<DomainSearchResults> {
@@ -38,16 +45,21 @@ export class DomainFinder {
 		childLogger.info("Beginning domain search");
 
 		try {
+			const companyWebsiteEmailEvidence: EmailEvidence[] = [];
+
 			try {
-				const companyWebsiteEmailEvidence =
-					await this.companyWebsiteEmailEvidenceCollector.collect({
+				companyWebsiteEmailEvidence.push(
+					...(await this.companyWebsiteEmailEvidenceCollector.collect({
 						companyUrl: companyUrl,
-					});
+					})),
+				);
+
 				return await this.completeDomainSearch(
 					companyWebsiteEmailEvidence,
 					false,
 					childLogger,
 					startTime,
+					companyUrl,
 				);
 			} catch (err: unknown) {
 				childLogger.warn(
@@ -62,11 +74,13 @@ export class DomainFinder {
 				await this.webSearchEmailEvidenceCollector.collect({
 					companyUrl: companyUrl,
 				});
+
 			return await this.completeDomainSearch(
-				webSearchEmailEvidence,
+				[...webSearchEmailEvidence, ...companyWebsiteEmailEvidence],
 				true,
 				childLogger,
 				startTime,
+				companyUrl,
 			);
 		} catch (err: unknown) {
 			throw new Error(`Failed to find domain information`, {
@@ -80,17 +94,50 @@ export class DomainFinder {
 		serpConducted: boolean,
 		childLogger: Logger,
 		startTime: number,
+		companyUrl: string,
 	): Promise<DomainSearchResults> {
 		try {
-			const { patternFreq, domainResults } =
-				await this.domainResultAndPatternAggregator.aggregateEvidence(evidence);
+			const { patternFreq, domainObservations } =
+				this.domainResultAndPatternAggregator.aggregateEvidence(
+					evidence,
+					companyUrl,
+				);
+			const totalDomainsSeen = this.getTotalDomainsSeen(domainObservations);
+
+			const preScoreDomainResults = await this.enrichDomainsWithMx(
+				domainObservations,
+				childLogger,
+			);
+			const domainResults: DomainResult[] = preScoreDomainResults.map(
+				(domainInfo) => {
+					const { domainConfidence, verificationResult } =
+						this.domainConfidenceScorer.scoreDomain(
+							domainInfo.source,
+							domainInfo.domain,
+							companyUrl,
+							domainInfo.count,
+							totalDomainsSeen,
+							!!domainInfo.mxRecords.length,
+						);
+
+					return {
+						...domainInfo,
+						domainConfidence,
+						verificationResult,
+					};
+				},
+			);
 
 			if (!domainResults.length)
 				throw new Error("Unable to retrieve any domain results");
 
-			const rankedCandidates = getRankedDomains(domainResults).slice(
+			const rankedCandidates = getRankedDomains(domainResults);
+			const topDomainResults = rankedCandidates.slice(
 				0,
-				this.domainFinderConfig.numDomainsToReturn,
+				this.config.numDomainsToReturn,
+			);
+			const remainingDomainResults = rankedCandidates.slice(
+				this.config.numDomainsToReturn,
 			);
 
 			childLogger.info(
@@ -103,7 +150,8 @@ export class DomainFinder {
 			);
 			return {
 				patternFreq,
-				domainResults: rankedCandidates,
+				domainResults: topDomainResults,
+				remainingDomainResults,
 				serpConducted,
 			};
 		} catch (err: unknown) {
@@ -112,5 +160,54 @@ export class DomainFinder {
 				{ cause: err },
 			);
 		}
+	}
+
+	private getTotalDomainsSeen(
+		domainObservations: Map<string, AggregatedDomainObservations>,
+	): number {
+		let numSeen = 0;
+		for (const [_domain, observation] of domainObservations)
+			numSeen += observation.count;
+
+		return numSeen;
+	}
+
+	private async enrichDomainsWithMx(
+		domainObservations: Map<string, AggregatedDomainObservations>,
+		childLogger: Logger,
+	): Promise<Omit<DomainResult, "domainConfidence" | "verificationResult">[]> {
+		const startTime = Date.now();
+
+		const preScoreDomainResults = await Promise.allSettled(
+			domainObservations
+				.entries()
+				.map(
+					async ([domain, observation]): Promise<
+						Omit<DomainResult, "domainConfidence" | "verificationResult">
+					> => {
+						try {
+							const mxRecords =
+								await this.mxRecordRetriever.findMXRecords(domain);
+
+							return {
+								...observation,
+								mxRecords,
+								catchAll: "unknown",
+							};
+						} catch (err: unknown) {
+							childLogger.warn(
+								{ err, domain, durationMs: Date.now() - startTime },
+								"Failed to enrich domain with MX records",
+							);
+
+							return { ...observation, catchAll: "unknown", mxRecords: [] };
+						}
+					},
+				),
+		);
+
+		return preScoreDomainResults
+			.filter((res) => res.status === "fulfilled")
+			.map((res) => res.value);
 	}
 }

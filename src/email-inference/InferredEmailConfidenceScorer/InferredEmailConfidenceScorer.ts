@@ -4,6 +4,7 @@ import {
 } from "../../application/EmailGenerator";
 import { logger } from "../../infrastructure";
 import { KnownEmailPattern } from "../../patterns";
+import { clampScore, normalizeWeights } from "../../utils";
 
 export interface EmailScorerWeights {
 	domainWeight: number;
@@ -17,7 +18,6 @@ export interface InferredEmailConfidenceScorerConfig {
 }
 
 const MAX_SCORE = 100;
-const MIN_SCORE = 0;
 const DOMAIN_CONFIDENCE_EXPONENT = 2;
 const PATTERN_CONFIDENCE_EXPONENT = 1.2;
 const ASYMPTOTIC_SAMPLE_SIZE_FACTOR = 0.65;
@@ -26,8 +26,8 @@ export class InferredEmailConfidenceScorer {
 	private readonly serviceName = "InferredEmailConfidenceScorer";
 
 	constructor(private config: InferredEmailConfidenceScorerConfig) {
-		const normalizedWeights = this.normalizeWeights(config.weights);
-		const normalizedPassingScore = this.clampScore(config.passingScore);
+		const normalizedWeights = normalizeWeights(config.weights);
+		const normalizedPassingScore = clampScore(config.passingScore);
 		this.config = {
 			...this.config,
 			weights: normalizedWeights,
@@ -57,7 +57,7 @@ export class InferredEmailConfidenceScorer {
 			this.calculatePatternContribution(candidate.pattern, topPatterns) *
 			this.config.weights.patternWeight;
 
-		const score = this.clampScore(
+		const score = clampScore(
 			Math.ceil(
 				domainContribution +
 					calculateSMTPContribution +
@@ -90,8 +90,8 @@ export class InferredEmailConfidenceScorer {
 	}
 
 	private calculateDomainContribution(domainConfidence: number): number {
-		const normalizedConfidence = this.clampScore(domainConfidence) / MAX_SCORE;
-		return this.clampScore(
+		const normalizedConfidence = clampScore(domainConfidence) / MAX_SCORE;
+		return clampScore(
 			Math.pow(normalizedConfidence, DOMAIN_CONFIDENCE_EXPONENT) * MAX_SCORE,
 		);
 	}
@@ -112,7 +112,7 @@ export class InferredEmailConfidenceScorer {
 		const evidenceStrength =
 			totalPatternCount / (totalPatternCount + ASYMPTOTIC_SAMPLE_SIZE_FACTOR);
 
-		return this.clampScore(dominance * evidenceStrength) * MAX_SCORE;
+		return clampScore(dominance * evidenceStrength) * MAX_SCORE;
 	}
 
 	private calculateSMTPContribution(
@@ -126,22 +126,6 @@ export class InferredEmailConfidenceScorer {
 		if (catchAllStatus === "not-catch-all") score += 50;
 		else if (catchAllStatus !== "catch-all") score += 15;
 
-		return this.clampScore(score);
-	}
-
-	private clampScore(score: number) {
-		return Math.min(Math.max(score, MIN_SCORE), MAX_SCORE);
-	}
-
-	private normalizeWeights(weights: EmailScorerWeights): EmailScorerWeights {
-		const total = Object.values(weights).reduce((acc, cur) => acc + cur, 0);
-		if (total === 1) return weights;
-
-		if (total !== 100)
-			throw new Error(`Weights do not add to a total of ${MAX_SCORE}`);
-
-		return Object.fromEntries(
-			Object.entries(weights).map(([key, weight]) => [key, weight / 100]),
-		) as unknown as EmailScorerWeights;
+		return clampScore(score);
 	}
 }

@@ -16,6 +16,7 @@ export interface DomainScorerWeights {
 	sourceWeight: number;
 	frequencyWeight: number;
 	substringWeight: number;
+	mxWeight: number;
 }
 
 export interface DomainConfidenceScorerConfig {
@@ -48,6 +49,7 @@ export class DomainConfidenceScorer {
 		companyUrl: string,
 		timesEncountered: number,
 		totalDomainEncounters: number,
+		mxRecordsExist: boolean,
 	): VerifiedDomainData {
 		const startTime = Date.now();
 		const childLogger = logger.child({
@@ -71,12 +73,7 @@ export class DomainConfidenceScorer {
 				verificationResult: VerificationResult.Fail,
 			};
 		}
-		const {
-			normalizedSourceDomain,
-			normalizedCompanyDomain,
-			companySLD,
-			candidateSLD,
-		} = validatedRequest;
+		const { companySLD, candidateSLD } = validatedRequest;
 
 		const sourceContribution =
 			getSourceConfidence(source, companyUrl) *
@@ -90,10 +87,16 @@ export class DomainConfidenceScorer {
 		const substringContribution =
 			this.calculateSubstringContribution(candidateSLD, companySLD) *
 			this.config.weights.substringWeight;
+		const mxContribution =
+			this.calculateMxContribution(mxRecordsExist) *
+			this.config.weights.mxWeight;
 
 		const domainConfidence = clampScore(
 			Math.ceil(
-				sourceContribution + frequencyContribution + substringContribution,
+				sourceContribution +
+					frequencyContribution +
+					substringContribution +
+					mxContribution,
 			),
 		);
 		const verificationResult = this.getVerificationResult(domainConfidence);
@@ -150,6 +153,10 @@ export class DomainConfidenceScorer {
 			companySLD,
 			candidateSLD,
 		};
+	}
+
+	private calculateMxContribution(mxRecord: boolean): number {
+		return mxRecord ? 100 : 0;
 	}
 
 	private getVerificationResult(domainConfidence: number): VerificationResult {

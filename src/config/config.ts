@@ -40,9 +40,10 @@ export const inferredEmailConfidenceScorerConfig: InferredEmailConfidenceScorerC
 export const domainConfidenceScorerConfig: DomainConfidenceScorerConfig = {
 	passingScore: 70,
 	weights: {
-		sourceWeight: 34,
-		frequencyWeight: 41,
-		substringWeight: 25,
+		sourceWeight: 26,
+		frequencyWeight: 36,
+		substringWeight: 20,
+		mxWeight: 18,
 	},
 };
 

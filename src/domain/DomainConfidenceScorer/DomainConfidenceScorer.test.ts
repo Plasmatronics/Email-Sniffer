@@ -11,16 +11,19 @@ const SOURCE_WEIGHTS = {
 	sourceWeight: 1,
 	frequencyWeight: 0,
 	substringWeight: 0,
+	mxWeight: 0,
 };
 const SUBSTRING_WEIGHTS = {
 	sourceWeight: 0,
 	frequencyWeight: 0,
 	substringWeight: 1,
+	mxWeight: 0,
 };
 const FREQUENCY_WEIGHTS = {
 	sourceWeight: 0,
 	frequencyWeight: 1,
 	substringWeight: 0,
+	mxWeight: 0,
 };
 
 interface ScorerOptions {
@@ -30,6 +33,7 @@ interface ScorerOptions {
 	timesEncountered?: number;
 	totalDomainEncounters?: number;
 	weights?: DomainScorerWeights;
+	mxRecordsExist?: boolean;
 	passingScore?: number;
 }
 
@@ -39,6 +43,7 @@ function scoreDomain({
 	companyUrl = COMPANY_URL,
 	timesEncountered = 1,
 	totalDomainEncounters = 1,
+	mxRecordsExist = false,
 	weights = domainConfidenceScorerConfig.weights,
 	passingScore = domainConfidenceScorerConfig.passingScore,
 }: ScorerOptions = {}) {
@@ -48,6 +53,7 @@ function scoreDomain({
 		companyUrl,
 		timesEncountered,
 		totalDomainEncounters,
+		mxRecordsExist,
 	);
 }
 
@@ -75,13 +81,25 @@ describe("DomainConfidenceScorer", () => {
 		},
 	);
 
+	test("shows weak substring evidence for unrelated domain names", () => {
+		const result = scoreDomain({
+			domain: "1199funds.org",
+			companyUrl: "www.1199seiubenefits.org",
+			source: "https://unrelated.example/contact",
+			weights: SUBSTRING_WEIGHTS,
+		});
+
+		expect(result.domainConfidence).toBe(25);
+		expect(result.verificationResult).toBe(VerificationResult.Fail);
+	});
+
 	test("rounds the weighted score up to an integer", () => {
 		const result = scoreDomain({
 			timesEncountered: 3,
 			totalDomainEncounters: 4,
 		});
 
-		expect(result.domainConfidence).toBe(84);
+		expect(result.domainConfidence).toBe(68);
 	});
 
 	test.each([
@@ -195,6 +213,20 @@ describe("DomainConfidenceScorer", () => {
 		},
 	);
 
+	test("Poor confidence result from poor overlap and frequency scores", () => {
+		const result = scoreDomain({
+			domain: "1199funds.org",
+			companyUrl: "www.1199seiubenefits.org",
+			source: "https://www.1199seiubenefits.org/contact",
+			timesEncountered: 16,
+			totalDomainEncounters: 40,
+			mxRecordsExist: true,
+		});
+
+		expect(result.domainConfidence).toBe(58);
+		expect(result.verificationResult).toBe(VerificationResult.Fail);
+	});
+
 	test.each([
 		[-1, 1],
 		[2, 1],
@@ -226,7 +258,7 @@ describe("DomainConfidenceScorer", () => {
 				timesEncountered: 2,
 				totalDomainEncounters: 1,
 			}).domainConfidence,
-		).toBe(49);
+		).toBe(38);
 	});
 
 	test.each([
@@ -260,7 +292,35 @@ describe("DomainConfidenceScorer", () => {
 	});
 
 	test("normalizes percentage weights before combining evidence", () => {
-		expect(scoreDomain().domainConfidence).toBe(74);
+		expect(scoreDomain().domainConfidence).toBe(60);
+	});
+
+	test("adds MX confidence when MX records exist", () => {
+		expect(
+			scoreDomain({
+				domain: "1199funds.org",
+				companyUrl: "www.1199seiubenefits.org",
+				source: "www.1199seiubenefits.org/contact",
+				timesEncountered: 40,
+				totalDomainEncounters: 40,
+				mxRecordsExist: true,
+				weights: domainConfidenceScorerConfig.weights,
+			}).domainConfidence,
+		).toBe(85);
+	});
+
+	test("does not add MX confidence when no MX records exist", () => {
+		expect(
+			scoreDomain({
+				domain: "1199funds.org",
+				companyUrl: "www.1199seiubenefits.org",
+				source: "www.1199seiubenefits.org/contact",
+				timesEncountered: 40,
+				totalDomainEncounters: 40,
+				mxRecordsExist: false,
+				weights: domainConfidenceScorerConfig.weights,
+			}).domainConfidence,
+		).toBe(67);
 	});
 
 	test("caps a rounded score at 100", () => {
@@ -274,10 +334,20 @@ describe("DomainConfidenceScorer", () => {
 	});
 
 	test.each([
-		{ sourceWeight: 20, frequencyWeight: 20, substringWeight: 20 },
-		{ sourceWeight: -1, frequencyWeight: 1, substringWeight: 1 },
-		{ sourceWeight: NaN, frequencyWeight: 0, substringWeight: 1 },
-		{ sourceWeight: Infinity, frequencyWeight: 0, substringWeight: 1 },
+		{
+			sourceWeight: 20,
+			frequencyWeight: 20,
+			substringWeight: 20,
+			mxWeight: 41,
+		},
+		{ sourceWeight: -1, frequencyWeight: 1, substringWeight: 1, mxWeight: 1 },
+		{ sourceWeight: NaN, frequencyWeight: 0, substringWeight: 1, mxWeight: 99 },
+		{
+			sourceWeight: Infinity,
+			frequencyWeight: 0,
+			substringWeight: 1,
+			mxWeight: 99,
+		},
 	])("rejects invalid weights %j", (weights) => {
 		expect(
 			() =>

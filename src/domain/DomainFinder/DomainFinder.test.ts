@@ -206,6 +206,7 @@ describe("DomainFinder", () => {
 		});
 		expect(webSearchCollector.collect).toHaveBeenCalledWith({
 			companyUrl: COMPANY_URL,
+			rankedDomains: [],
 		});
 		expect(aggregator.aggregateEvidence).toHaveBeenNthCalledWith(
 			2,
@@ -302,6 +303,7 @@ describe("DomainFinder", () => {
 		});
 		expect(webSearchCollector.collect).toHaveBeenCalledWith({
 			companyUrl: COMPANY_URL,
+			rankedDomains: [],
 		});
 	});
 

@@ -6,13 +6,13 @@ import { SMTPVerifier } from "../../verification";
 import { generateEmailLocalPartMap, KnownEmailPattern } from "../emailPatterns";
 import { logger } from "../../infrastructure";
 import {
-	DomainResultAndPatternAggregator,
+	AggregatedResults,
+	DomainAndPatternAggregator,
 	InferredEmailConfidenceScorer,
 } from "../../email-inference";
-import { DomainResult, DomainSearchResults } from "../../domain";
+import { DomainSearchResults } from "../../domain";
 import { PatternFinderStrategy } from "../patternSearchStrategy.types";
 import { WebSearchCollector } from "../../evidence";
-import { getRankedDomains } from "../../utils";
 import { Logger } from "pino";
 
 export class WebPatternFinder implements PatternFinderStrategy {
@@ -20,7 +20,7 @@ export class WebPatternFinder implements PatternFinderStrategy {
 
 	constructor(
 		private webSearchEvidenceCollector: WebSearchCollector,
-		private domainResultAndPatternAggregator: DomainResultAndPatternAggregator,
+		private domainResultAndPatternAggregator: DomainAndPatternAggregator,
 		private smtpVerifier: SMTPVerifier,
 		private inferredEmailConfidenceScorer: InferredEmailConfidenceScorer,
 	) {}
@@ -38,16 +38,17 @@ export class WebPatternFinder implements PatternFinderStrategy {
 
 		try {
 			const {
-				patternFreq,
+				patternMaps: domainFinderPatternMaps,
 				domainResults: rankedDomains,
 				serpConducted,
 			} = domainSearchResults;
+
 			if (serpConducted) {
 				childLogger.debug("Serp previously conducted");
 
 				const scoredCandidate = await this.scoreEvidence(
 					rankedDomains,
-					patternFreq,
+					domainFinderPatternMaps,
 					inferenceReq,
 					childLogger,
 					startTime,
@@ -58,26 +59,24 @@ export class WebPatternFinder implements PatternFinderStrategy {
 			const webSearchEmailEvidence =
 				await this.webSearchEvidenceCollector.collect({
 					companyUrl: inferenceReq.companyUrl,
-					topChoiceDomain: rankedDomains[0]?.domain,
+					rankedDomains,
 				});
-			const webSearchAggregation =
-				await this.domainResultAndPatternAggregator.aggregateEvidence(
+
+			const { patternMaps: webSearchPatternMaps } =
+				this.domainResultAndPatternAggregator.aggregateEvidence(
 					webSearchEmailEvidence,
+					inferenceReq.companyUrl,
 				);
-			const combinedAggregation =
-				this.domainResultAndPatternAggregator.aggregateResults([
-					{ domainResults: rankedDomains, patternFreq },
-					webSearchAggregation,
+
+			const aggregatedPatternMaps =
+				this.domainResultAndPatternAggregator.aggregatePatterns([
+					webSearchPatternMaps,
+					domainFinderPatternMaps,
 				]);
 
-			const reRankedDomains = getRankedDomains(
-				combinedAggregation.domainResults,
-			);
-			const updatedPatternFreq = combinedAggregation.patternFreq;
-
 			const scoredCandidate = await this.scoreEvidence(
-				reRankedDomains,
-				updatedPatternFreq,
+				rankedDomains,
+				aggregatedPatternMaps,
 				inferenceReq,
 				childLogger,
 				startTime,
@@ -95,19 +94,23 @@ export class WebPatternFinder implements PatternFinderStrategy {
 	}
 
 	private async scoreEvidence(
-		domainResults: DomainResult[],
-		patternMap: Map<KnownEmailPattern, number>,
+		domainResults: AggregatedResults["domainResults"],
+		patternMaps: AggregatedResults["patternMaps"],
 		inferenceReq: EmailInferenceRequest,
 		logger: Logger,
 		startTime: number,
 	) {
-		const pattern = this.getMostPopularPattern(patternMap);
 		const topCatchAllDomainResult = domainResults.find(
 			(rankedDomain) => rankedDomain.catchAll !== "not-catch-all",
 		);
+		if (!topCatchAllDomainResult)
+			throw new Error("Could not retrieve domain result");
 
-		if (!pattern || !topCatchAllDomainResult)
-			throw new Error("Could not retrieve top pattern or domain result");
+		const topCatchAllPatternMap = patternMaps.get(
+			topCatchAllDomainResult.domain,
+		)!;
+		const pattern = this.getMostPopularPattern(topCatchAllPatternMap);
+		if (!pattern) throw new Error("Could not retrieve a top pattern");
 
 		const emailLocalPart = generateEmailLocalPartMap[pattern](
 			inferenceReq.firstName,
@@ -127,7 +130,7 @@ export class WebPatternFinder implements PatternFinderStrategy {
 					pattern,
 					email: inferredEmail,
 				},
-				patternMap,
+				topCatchAllPatternMap,
 			);
 
 		if (!scoredCandidate.success)

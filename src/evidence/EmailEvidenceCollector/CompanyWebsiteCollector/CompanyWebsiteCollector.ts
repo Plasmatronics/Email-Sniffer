@@ -1,8 +1,4 @@
 import { extractDomain } from "../../../utils";
-import {
-	DomainConfidenceScorer,
-	VerificationResult,
-} from "../../../domain/DomainConfidenceScorer";
 import { WebsiteEmailCrawler } from "../../../crawling/WebsiteEmailCrawler";
 import {
 	EmailEvidenceCollector,
@@ -16,7 +12,6 @@ export interface CompanyWebsiteCollectionInput {
 }
 export interface CompanyWebsiteCollectionDependencies {
 	websiteCrawler: WebsiteEmailCrawler;
-	domainConfidenceScorer: DomainConfidenceScorer;
 }
 export interface CompanyWebsiteCollectionConfig {
 	numPagesToCrawl: number;
@@ -74,22 +69,10 @@ export class CompanyWebsiteCollector extends EmailEvidenceCollector<
 				pattern,
 				patternEligible,
 			} of emailAndInferredPatternArr) {
-				const domain = extractDomain(email);
-
-				const validationResults =
-					this.dependencies.domainConfidenceScorer.scoreObservation(
-						sourceUrl,
-						domain,
-						normalizedCompanyUrl,
-					);
-				if (validationResults.verificationResult !== VerificationResult.Pass)
-					continue;
-
 				emailEvidenceArr.push({
 					email,
 					pattern,
 					source: sourceUrl,
-					domainConfidence: validationResults.domainConfidence,
 					patternEligible,
 				});
 			}

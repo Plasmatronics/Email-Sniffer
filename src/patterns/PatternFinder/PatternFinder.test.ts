@@ -5,16 +5,39 @@ import type {
 	SuccessfulEmailInferenceResults,
 } from "../../application";
 import type { DomainSearchResults } from "../../domain";
+import { VerificationResult } from "../../domain";
 import type { SMTPPatternFinder } from "../SMTPPatternFinder";
 import type { WebPatternFinder } from "../WebPatternFinder";
 import { PatternFinder } from "./PatternFinder";
 import { EmailPattern } from "../emailPatterns";
 
-const searchResults = {
-	domainResults: [],
-	patternFreq: new Map(),
+const searchResults: DomainSearchResults = {
+	domainResults: [
+		{
+			domain: "example.com",
+			source: "https://example.com/contact",
+			mxRecords: ["mx.example.com"],
+			domainConfidence: 90,
+			verificationResult: VerificationResult.Pass,
+			catchAll: "unknown",
+			count: 3,
+		},
+		{
+			domain: "other.example",
+			source: "https://example.com/contact",
+			mxRecords: ["mx.other.example"],
+			domainConfidence: 80,
+			verificationResult: VerificationResult.Pass,
+			catchAll: "unknown",
+			count: 1,
+		},
+	],
+	patternMaps: new Map([
+		["example.com", new Map([[EmailPattern.FirstNameDotLastName, 3]])],
+		["other.example", new Map()],
+	]),
 	serpConducted: false,
-} as DomainSearchResults;
+};
 
 const inferenceRequest: EmailInferenceRequest = {
 	firstName: "Alice",
@@ -70,21 +93,28 @@ describe("PatternFinder", () => {
 		expect(webFindPatterns).not.toHaveBeenCalled();
 	});
 
-	test("falls back to the web strategy when SMTP fails", async () => {
-		const { finder, smtpFindPatterns, webFindPatterns } = createFinder(
-			failedResult,
-			successfulResult,
-		);
+	test.each([false, true])(
+		"forwards per-domain maps to the web strategy when SMTP fails (serpConducted: %s)",
+		async (serpConducted) => {
+			const { finder, smtpFindPatterns, webFindPatterns } = createFinder(
+				failedResult,
+				successfulResult,
+			);
 
-		const result = await finder.findPatterns(searchResults, inferenceRequest);
+			const results = { ...searchResults, serpConducted };
+			const result = await finder.findPatterns(results, inferenceRequest);
 
-		expect(result).toEqual(successfulResult);
-		expect(smtpFindPatterns).toHaveBeenCalledOnce();
-		expect(webFindPatterns).toHaveBeenCalledWith(
-			searchResults,
-			inferenceRequest,
-		);
-	});
+			expect(result).toEqual(successfulResult);
+			expect(smtpFindPatterns).toHaveBeenCalledExactlyOnceWith(
+				results,
+				inferenceRequest,
+			);
+			expect(webFindPatterns).toHaveBeenCalledExactlyOnceWith(
+				results,
+				inferenceRequest,
+			);
+		},
+	);
 
 	test("throws an aggregate error when both strategies fail", async () => {
 		const { finder } = createFinder(

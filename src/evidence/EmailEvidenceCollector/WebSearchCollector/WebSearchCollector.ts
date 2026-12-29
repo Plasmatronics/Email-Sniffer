@@ -1,8 +1,5 @@
-import { extractDomain } from "../../../utils";
-import {
-	DomainConfidenceScorer,
-	VerificationResult,
-} from "../../../domain/DomainConfidenceScorer";
+import { extractDomain, validateEmail } from "../../../utils";
+import type { DomainResult } from "../../../domain";
 import { WebSearcher } from "../../../search/WebSearcher";
 import { WebsiteEmailCrawler } from "../../../crawling/WebsiteEmailCrawler";
 import {
@@ -14,7 +11,7 @@ import { logger } from "../../../infrastructure";
 
 export interface WebSearchCollectionInput {
 	companyUrl: string;
-	topChoiceDomain?: string;
+	rankedDomains: DomainResult[];
 }
 export interface WebSearchCollectionConfig {
 	numPagesToSearch: number;
@@ -22,7 +19,6 @@ export interface WebSearchCollectionConfig {
 
 export interface WebSearchCollectionDependencies {
 	websiteCrawler: WebsiteEmailCrawler;
-	domainConfidenceScorer: DomainConfidenceScorer;
 	webSearcher: WebSearcher;
 }
 
@@ -42,38 +38,29 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 
 	async collect(input: WebSearchCollectionInput): Promise<EmailEvidence[]> {
 		const startTime = Date.now();
-		const { topChoiceDomain, companyUrl } = input;
+		const { rankedDomains, companyUrl } = input;
 		const childLogger = logger.child({
 			serviceName: this.serviceName,
 			companyUrl,
-			topChoiceDomain,
+			rankedDomains,
 		});
 		childLogger.debug("Collecting web search evidence");
 
 		const normalizedCompanyUrl = extractDomain(companyUrl);
-		const normalizedTopChoiceDomain = topChoiceDomain
-			? extractDomain(topChoiceDomain)
-			: "";
-
-		if (!normalizedCompanyUrl || !normalizedTopChoiceDomain) {
-			if (topChoiceDomain && !normalizedTopChoiceDomain)
-				childLogger.warn(
-					"Malformed top-choice domain; falling back to company domain",
-				);
-
-			if (!normalizedCompanyUrl) {
-				childLogger.warn(
-					{ durationMs: Date.now() - startTime },
-					"Unable to collect evidence because the company URL is malformed",
-				);
-				return [];
-			}
+		if (!normalizedCompanyUrl) {
+			childLogger.warn(
+				{ durationMs: Date.now() - startTime },
+				"Unable to collect evidence because the company URL is malformed",
+			);
+			return [];
 		}
+		const allowedDomains = new Set<string>(
+			rankedDomains.map((domain) => domain.domain.toLowerCase()),
+		);
+		const topChoiceDomain = rankedDomains[0]?.domain.toLowerCase();
 
 		const searchResults = await this.dependencies.webSearcher.fetchResults(
-			normalizedTopChoiceDomain
-				? `"@${normalizedTopChoiceDomain}"`
-				: `"${normalizedCompanyUrl}"`,
+			topChoiceDomain ? `"@${topChoiceDomain}"` : `"${normalizedCompanyUrl}"`,
 			this.config.numPagesToSearch,
 		);
 		const scrapingRes = await Promise.allSettled(
@@ -92,22 +79,16 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 				for (const { email, pattern, patternEligible } of urlToInferenceMap[
 					res.link
 				]) {
-					const domain = extractDomain(email);
-
-					const validationResults =
-						this.dependencies.domainConfidenceScorer.scoreObservation(
-							res.link,
-							domain,
-							normalizedCompanyUrl,
-						);
-					if (validationResults.verificationResult !== VerificationResult.Pass)
+					if (
+						!validateEmail(email) ||
+						(allowedDomains.size && !allowedDomains.has(extractDomain(email)))
+					)
 						continue;
 
 					emailEvidenceArr.push({
 						email,
 						pattern,
 						source: res.link,
-						domainConfidence: validationResults.domainConfidence,
 						patternEligible,
 					});
 				}

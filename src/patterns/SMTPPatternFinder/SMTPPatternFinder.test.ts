@@ -5,7 +5,11 @@ import type {
 	EmailInferenceResults,
 } from "../../application";
 import type { DomainResult, DomainSearchResults } from "../../domain";
-import type { InferredEmailConfidenceScorer } from "../../email-inference";
+import { VerificationResult } from "../../domain";
+import type {
+	InferredEmailConfidenceScorer,
+	PatternFrequencies,
+} from "../../email-inference";
 import { EmailPattern } from "../emailPatterns";
 import type { SMTPVerificationResult, SMTPVerifier } from "../../verification";
 import { SMTPPatternFinder } from "./SMTPPatternFinder";
@@ -25,6 +29,8 @@ const REJECTED: SMTPVerificationResult = {
 function createDomainResult(values: Partial<DomainResult> = {}): DomainResult {
 	return {
 		domain: "example.com",
+		source: "https://example.com/contact",
+		verificationResult: VerificationResult.Pass,
 		mxRecords: MX_RECORDS,
 		domainConfidence: 100,
 		catchAll: "unknown",
@@ -35,10 +41,16 @@ function createDomainResult(values: Partial<DomainResult> = {}): DomainResult {
 
 function createSearchResults(
 	domainResults: DomainResult[],
+	patternMaps: DomainSearchResults["patternMaps"] = new Map(),
 ): DomainSearchResults {
 	return {
 		domainResults,
-		patternFreq: new Map(),
+		patternMaps: new Map(
+			domainResults.map(({ domain }) => [
+				domain,
+				patternMaps.get(domain) ?? new Map(),
+			]),
+		),
 		serpConducted: false,
 	};
 }
@@ -96,6 +108,56 @@ function createFinder(
 }
 
 describe("SMTPPatternFinder", () => {
+	test("scores a candidate with the empty pattern map supplied for its domain", async () => {
+		const { finder, score } = createFinder(async (email) =>
+			email.startsWith("catch-all-test@") ? REJECTED : ACCEPTED,
+		);
+		const searchResults = createSearchResults([createDomainResult()]);
+
+		await finder.findPatterns(searchResults, createRequest());
+
+		expect(score).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ email: "alice.smith@example.com" }),
+			new Map(),
+		);
+	});
+
+	test("scores each accepted candidate using only its own domain's pattern map", async () => {
+		const { finder, score } = createFinder(async (email) =>
+			email.startsWith("catch-all-test@") ? REJECTED : ACCEPTED,
+		);
+		const firstPatterns: PatternFrequencies = new Map([
+			[EmailPattern.FirstName, 2],
+		]);
+		const secondPatterns: PatternFrequencies = new Map([
+			[EmailPattern.FirstNameDotLastName, 5],
+		]);
+		const searchResults = createSearchResults(
+			[createDomainResult(), createDomainResult({ domain: "other.example" })],
+			new Map([
+				["example.com", firstPatterns],
+				["other.example", secondPatterns],
+			]),
+		);
+		score.mockReturnValueOnce({
+			success: false,
+			reason: "Insufficient confidence",
+		});
+
+		await finder.findPatterns(searchResults, createRequest());
+
+		expect(score.mock.calls).toEqual([
+			[
+				expect.objectContaining({ email: "alice.smith@example.com" }),
+				firstPatterns,
+			],
+			[
+				expect.objectContaining({ email: "alice.smith@other.example" }),
+				secondPatterns,
+			],
+		]);
+	});
+
 	test("returns the first accepted candidate for a non-catch-all domain", async () => {
 		const { finder, verify } = createFinder(async (email) =>
 			email === "alice.smith@example.com" ? ACCEPTED : REJECTED,

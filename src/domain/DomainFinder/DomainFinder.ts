@@ -77,6 +77,7 @@ export class DomainFinder {
 			const webSearchEmailEvidence =
 				await this.webSearchEmailEvidenceCollector.collect({
 					companyUrl: companyUrl,
+					rankedDomains: [],
 				});
 
 			return await this.completeDomainSearch(

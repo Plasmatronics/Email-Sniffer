@@ -7,11 +7,11 @@ import type { DomainFinder, DomainSearchResults } from "../../domain";
 import { EmailPattern, type PatternFinder } from "../../patterns";
 import { EmailGenerator } from "./EmailGenerator";
 
-const domainSearchResults = {
+const domainSearchResults: DomainSearchResults = {
 	domainResults: [],
-	patternFreq: new Map(),
+	patternMaps: new Map(),
 	serpConducted: false,
-} as DomainSearchResults;
+};
 
 const successfulResult: SuccessfulEmailInferenceResults = {
 	catchAll: "not-catch-all",
@@ -22,8 +22,12 @@ const successfulResult: SuccessfulEmailInferenceResults = {
 };
 
 function createGenerator(
-	findDomains = vi.fn().mockResolvedValue(domainSearchResults),
-	findPatterns = vi.fn().mockResolvedValue(successfulResult),
+	findDomains = vi
+		.fn<DomainFinder["findDomains"]>()
+		.mockResolvedValue(domainSearchResults),
+	findPatterns = vi
+		.fn<PatternFinder["findPatterns"]>()
+		.mockResolvedValue(successfulResult),
 ) {
 	const domainFinder = { findDomains } as unknown as DomainFinder;
 	const patternFinder = { findPatterns } as unknown as PatternFinder;
@@ -72,7 +76,9 @@ describe("EmailGenerator", () => {
 	});
 
 	test("returns a failure when domain discovery throws", async () => {
-		const findDomains = vi.fn().mockRejectedValue(new Error("domain failed"));
+		const findDomains = vi
+			.fn<DomainFinder["findDomains"]>()
+			.mockRejectedValue(new Error("domain failed"));
 		const { generator, findPatterns } = createGenerator(findDomains);
 
 		const result = await generator.inferEmail({
@@ -83,5 +89,28 @@ describe("EmailGenerator", () => {
 
 		expect(result).toEqual({ success: false, reason: "domain failed" });
 		expect(findPatterns).not.toHaveBeenCalled();
+	});
+
+	test("returns a failure when all pattern strategies fail", async () => {
+		const findPatterns = vi
+			.fn<PatternFinder["findPatterns"]>()
+			.mockRejectedValue(
+				new AggregateError(
+					["SMTP pattern inference failed", "Web pattern inference failed"],
+					"Pattern search failed with all applicable strategies",
+				),
+			);
+		const { generator } = createGenerator(undefined, findPatterns);
+
+		await expect(
+			generator.inferEmail({
+				firstName: "alice",
+				lastName: "smith",
+				companyUrl: "example.com",
+			}),
+		).resolves.toEqual({
+			success: false,
+			reason: "Pattern search failed with all applicable strategies",
+		});
 	});
 });

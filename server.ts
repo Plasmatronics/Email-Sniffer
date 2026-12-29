@@ -1,5 +1,6 @@
 import {
 	companyWebsiteCollectionConfig,
+	domainConfidenceScorerConfig,
 	domainFinderConfig,
 	inferredEmailConfidenceScorerConfig,
 	loadEnv,
@@ -28,7 +29,7 @@ import {
 	WebSearcher,
 	WebSearchCollector,
 	CompanyWebsiteCollector,
-	DomainResultAndPatternAggregator,
+	DomainAndPatternAggregator,
 	InferredEmailConfidenceScorer,
 	PlaywrightWebsiteFetcher,
 	DomainFinder,
@@ -104,24 +105,23 @@ const websiteCrawler = new WebsiteEmailCrawler(
 	]),
 	websiteFetcher,
 );
-const domainConfidenceScorer = new DomainConfidenceScorer();
+const domainConfidenceScorer = new DomainConfidenceScorer(
+	domainConfidenceScorerConfig,
+);
 const mxRecordRetriever = new MXRecordRetriever();
 
 const companyWebsiteEmailEvidenceCollector = new CompanyWebsiteCollector(
-	{ websiteCrawler, domainConfidenceScorer },
+	{ websiteCrawler },
 	companyWebsiteCollectionConfig,
 );
 const webSearchEmailEvidenceCollector = new WebSearchCollector(
 	{
 		webSearcher,
 		websiteCrawler,
-		domainConfidenceScorer,
 	},
 	webSearcherConfig,
 );
-const domainResultAndPatternAggregator = new DomainResultAndPatternAggregator(
-	mxRecordRetriever,
-);
+const domainResultAndPatternAggregator = new DomainAndPatternAggregator();
 const smtpVerifier = new SMTPVerifier(fromEmail, ehloHostName);
 const inferredEmailConfidenceScorer = new InferredEmailConfidenceScorer(
 	inferredEmailConfidenceScorerConfig,
@@ -130,6 +130,8 @@ const domainFinder = new DomainFinder(
 	companyWebsiteEmailEvidenceCollector,
 	domainResultAndPatternAggregator,
 	webSearchEmailEvidenceCollector,
+	mxRecordRetriever,
+	domainConfidenceScorer,
 	domainFinderConfig,
 );
 const patternFinder = new PatternFinder(

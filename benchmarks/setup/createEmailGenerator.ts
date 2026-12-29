@@ -3,7 +3,7 @@ import {
 	DocumentClamper,
 	DomainConfidenceScorer,
 	DomainFinder,
-	DomainResultAndPatternAggregator,
+	DomainAndPatternAggregator,
 	EmailExtractor,
 	EmailGenerator,
 	EmailPatternInferrer,
@@ -32,6 +32,7 @@ import {
 import {
 	companyWebsiteCollectionConfig,
 	Configurables,
+	domainConfidenceScorerConfig,
 	domainFinderConfig,
 	inferredEmailConfidenceScorerConfig,
 	loadEnv,
@@ -77,26 +78,25 @@ export const createEmailGenerator = (
 		fetcher,
 	);
 	const mxRecordRetriever = new MXRecordRetriever();
-	const domainConfidenceScorer = new DomainConfidenceScorer();
+	const domainConfidenceScorer = new DomainConfidenceScorer(
+		configurables.domainConfidenceScorerConfig ?? domainConfidenceScorerConfig,
+	);
 	const webSearcher = new WebSearcher(new SerpClient(apiKey!), {
 		queryAddons: configurables.webSearcherQueryAddons ?? webSearcherQueryAddons,
 	});
 	const companyWebsiteEmailEvidenceCollector = new CompanyWebsiteCollector(
-		{ websiteCrawler: websiteEmailCrawler, domainConfidenceScorer },
+		{ websiteCrawler: websiteEmailCrawler },
 		configurables.companyWebsiteCollectionConfig ??
 			companyWebsiteCollectionConfig,
 	);
 	const webSearchEmailEvidenceCollector = new WebSearchCollector(
 		{
 			websiteCrawler: websiteEmailCrawler,
-			domainConfidenceScorer,
 			webSearcher,
 		},
 		configurables.webSearcherConfig ?? webSearcherConfig,
 	);
-	const domainResultAndPatternAggregator = new DomainResultAndPatternAggregator(
-		mxRecordRetriever,
-	);
+	const domainResultAndPatternAggregator = new DomainAndPatternAggregator();
 	const smtpVerifier = new SMTPVerifier(fromEmail, ehloHostName);
 	const inferredEmailConfidenceScorer = new InferredEmailConfidenceScorer(
 		configurables.inferredEmailConfidenceScorerConfig ??
@@ -106,6 +106,8 @@ export const createEmailGenerator = (
 		companyWebsiteEmailEvidenceCollector,
 		domainResultAndPatternAggregator,
 		webSearchEmailEvidenceCollector,
+		mxRecordRetriever,
+		domainConfidenceScorer,
 		configurables.domainFinderConfig ?? domainFinderConfig,
 	);
 	const patternFinder = new PatternFinder(

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
 	companyWebsiteCollectionConfig,
+	domainConfidenceScorerConfig,
 	domainFinderConfig,
 	inferredEmailConfidenceScorerConfig,
 	ocrPdfExtractionStrategyConfig,
@@ -10,7 +11,7 @@ import {
 	webSearcherQueryAddons,
 } from "../../config";
 import { DomainConfidenceScorer } from "../../domain/DomainConfidenceScorer";
-import { DomainResultAndPatternAggregator } from "../../email-inference/DomainResultAndPatternAggregator";
+import { DomainAndPatternAggregator } from "../../email-inference/DomainAndPatternAggregator";
 import {
 	EmailPatternInferrer,
 	PatternFinder,
@@ -105,7 +106,9 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 			]),
 			websiteFetcher,
 		);
-		const domainConfidenceScorer = new DomainConfidenceScorer();
+		const domainConfidenceScorer = new DomainConfidenceScorer(
+			domainConfidenceScorerConfig,
+		);
 		const mxRecordRetriever = new MXRecordRetriever();
 		const webSearcher = new WebSearcher(new SerpClient(apiKey!), {
 			queryAddons: webSearcherQueryAddons,
@@ -114,20 +117,17 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 		const companyWebsiteEmailEvidenceCollector = new CompanyWebsiteCollector(
 			{
 				websiteCrawler,
-				domainConfidenceScorer,
 			},
 			companyWebsiteCollectionConfig,
 		);
 		const webSearchEmailEvidenceCollector = new WebSearchCollector(
 			{
 				websiteCrawler,
-				domainConfidenceScorer,
 				webSearcher,
 			},
 			webSearcherConfig,
 		);
-		const domainResultAndPatternAggregator =
-			new DomainResultAndPatternAggregator(mxRecordRetriever);
+		const domainResultAndPatternAggregator = new DomainAndPatternAggregator();
 		const smtpVerifier = new SMTPVerifier(fromMailbox!, ehloHostName!);
 		const inferredEmailConfidenceScorer = new InferredEmailConfidenceScorer(
 			inferredEmailConfidenceScorerConfig,
@@ -136,6 +136,8 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 			companyWebsiteEmailEvidenceCollector,
 			domainResultAndPatternAggregator,
 			webSearchEmailEvidenceCollector,
+			mxRecordRetriever,
+			domainConfidenceScorer,
 			domainFinderConfig,
 		);
 		const patternFinder = new PatternFinder(

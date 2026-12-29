@@ -1,5 +1,6 @@
 import { getFullDomain } from "tldts";
 import {
+	DomainConfidenceScorerConfig,
 	VerificationResult,
 	VerifiedDomainData,
 } from "./DomainConfidenceScorer.types";
@@ -11,18 +12,6 @@ import {
 } from "../../utils";
 import { logger } from "../../infrastructure";
 import type { Logger } from "pino";
-
-export interface DomainScorerWeights {
-	sourceWeight: number;
-	frequencyWeight: number;
-	substringWeight: number;
-	mxWeight: number;
-}
-
-export interface DomainConfidenceScorerConfig {
-	passingScore: number;
-	weights: DomainScorerWeights;
-}
 
 const MAX_SCORE = 100;
 const MIN_ALLOWABLE_DOMAIN_LENGTH = 3;

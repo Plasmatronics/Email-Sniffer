@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { domainConfidenceScorerConfig } from "../../config";
-import { VerificationResult } from "./DomainConfidenceScorer.types";
 import {
-	DomainConfidenceScorer,
-	type DomainScorerWeights,
-} from "./DomainConfidenceScorer";
+	DomainScorerWeights,
+	VerificationResult,
+} from "./DomainConfidenceScorer.types";
+import { DomainConfidenceScorer } from "./DomainConfidenceScorer";
 
 const COMPANY_URL = "https://www.wonderlabs.com";
 const SOURCE_WEIGHTS = {

@@ -4,13 +4,19 @@ export interface VerifiedDomainData {
 	verificationResult: VerificationResult;
 }
 
-export interface DomainConfidenceScorerConfig {
-	substringMatchPassThreshold: number;
-	overallPassThreshold: number;
-	overallFailMaximum: number;
-}
-
 export enum VerificationResult {
 	Pass,
 	Fail,
+}
+
+export interface DomainScorerWeights {
+	sourceWeight: number;
+	frequencyWeight: number;
+	substringWeight: number;
+	mxWeight: number;
+}
+
+export interface DomainConfidenceScorerConfig {
+	passingScore: number;
+	weights: DomainScorerWeights;
 }

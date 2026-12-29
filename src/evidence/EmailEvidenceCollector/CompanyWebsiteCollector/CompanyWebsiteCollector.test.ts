@@ -1,7 +1,6 @@
 import { slidingWindowPatternInferenceStrategyConfig } from "../../../config";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { EmailPattern, type PatternInference } from "../../../patterns";
-import { DomainConfidenceScorer } from "../../../domain/DomainConfidenceScorer";
 import { DocumentClamper } from "../../../processing/DocumentClamper";
 import { EmailExtractor } from "../../../processing/EmailExtractor";
 import { EmailPatternInferrer } from "../../../patterns/EmailPatternInferrer";

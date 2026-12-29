@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import type {
 	AggregatedEvidence,
 	DomainAndPatternAggregator,
+	PatternFrequencies,
 } from "../../email-inference/DomainAndPatternAggregator";
 import type {
 	CompanyWebsiteCollector,
@@ -47,10 +48,13 @@ function createFinder() {
 		findMXRecords: vi.fn(),
 	} as unknown as MXRecordRetriever;
 	const domainConfidenceScorer = {
-		scoreDomain: vi.fn().mockReturnValue({
-			domainConfidence: 90,
-			verificationResult: VerificationResult.Pass,
-		}),
+		scoreDomain: vi
+			.fn<DomainConfidenceScorer["scoreDomain"]>()
+			.mockImplementation((_source, domain) => ({
+				domain,
+				domainConfidence: 90,
+				verificationResult: VerificationResult.Pass,
+			})),
 	} as unknown as DomainConfidenceScorer;
 
 	return {
@@ -72,9 +76,10 @@ function createFinder() {
 
 function aggregation(
 	domainObservations: ReturnType<typeof observation>[],
+	patternMaps: AggregatedEvidence["patternMaps"] = new Map(),
 ): AggregatedEvidence {
 	return {
-		patternFreq: new Map(),
+		patternMaps,
 		domainObservations: new Map(
 			domainObservations.map((item) => [item.domain, item]),
 		),
@@ -82,6 +87,60 @@ function aggregation(
 }
 
 describe("DomainFinder", () => {
+	test("preserves each returned domain's existing pattern frequencies", async () => {
+		const { finder, companyWebsiteCollector, aggregator, mxRecordRetriever } =
+			createFinder();
+		const evidence = [
+			createEvidence(COMPANY_URL + "/contact"),
+			{ ...createEvidence(COMPANY_URL + "/team"), email: "bob@example.com" },
+			{
+				...createEvidence(COMPANY_URL + "/contact"),
+				email: "smith@other.example",
+				pattern: EmailPattern.LastName,
+			},
+		];
+		const patternMaps = new Map<string, PatternFrequencies>([
+			["example.com", new Map([[EmailPattern.FirstName, 2]])],
+			["other.example", new Map([[EmailPattern.LastName, 1]])],
+		]);
+		vi.mocked(companyWebsiteCollector.collect).mockResolvedValue(evidence);
+		vi.mocked(aggregator.aggregateEvidence).mockReturnValue(
+			aggregation(
+				[observation("example.com", 2), observation("other.example", 1)],
+				patternMaps,
+			),
+		);
+		vi.mocked(mxRecordRetriever.findMXRecords).mockResolvedValue([
+			"mx.example.com",
+		]);
+
+		const result = await finder.findDomains(COMPANY_URL);
+		expect(result.patternMaps).toEqual(patternMaps);
+	});
+
+	test.each([false, true])(
+		"returns an empty pattern map for a domain without eligible patterns (existing map: %s)",
+		async (hasExistingMap) => {
+			const { finder, companyWebsiteCollector, aggregator, mxRecordRetriever } =
+				createFinder();
+			vi.mocked(companyWebsiteCollector.collect).mockResolvedValue([
+				{ ...createEvidence(COMPANY_URL + "/contact"), patternEligible: false },
+			]);
+			vi.mocked(aggregator.aggregateEvidence).mockReturnValue(
+				aggregation(
+					[observation("example.com", 1)],
+					hasExistingMap ? new Map([["example.com", new Map()]]) : new Map(),
+				),
+			);
+			vi.mocked(mxRecordRetriever.findMXRecords).mockResolvedValue([
+				"mx.example.com",
+			]);
+
+			const result = await finder.findDomains(COMPANY_URL);
+			expect(result.patternMaps).toEqual(new Map([["example.com", new Map()]]));
+		},
+	);
+
 	test("returns website results without performing a SERP search", async () => {
 		const {
 			finder,
@@ -112,7 +171,6 @@ describe("DomainFinder", () => {
 					verificationResult: VerificationResult.Pass,
 				},
 			],
-			remainingDomainResults: [],
 		});
 		expect(webSearchCollector.collect).not.toHaveBeenCalled();
 		expect(aggregator.aggregateEvidence).toHaveBeenCalledWith(
@@ -156,7 +214,7 @@ describe("DomainFinder", () => {
 		);
 	});
 
-	test("falls back to SERP when website domains are all unpassable", async () => {
+	test("aggregates SERP and website evidence when website domains are all unpassable", async () => {
 		const {
 			finder,
 			companyWebsiteCollector,
@@ -167,29 +225,37 @@ describe("DomainFinder", () => {
 		} = createFinder();
 		const websiteEvidence = [createEvidence(COMPANY_URL + "/contact")];
 		const searchEvidence = [createEvidence("https://search.example/result")];
+		const combinedPatternMaps: AggregatedEvidence["patternMaps"] = new Map([
+			["example.com", new Map([[EmailPattern.FirstName, 2]])],
+		]);
 		vi.mocked(companyWebsiteCollector.collect).mockResolvedValue(
 			websiteEvidence,
 		);
 		vi.mocked(webSearchCollector.collect).mockResolvedValue(searchEvidence);
 		vi.mocked(aggregator.aggregateEvidence)
-			.mockReturnValueOnce(aggregation([observation("weak.example", 1)]))
-			.mockReturnValueOnce(aggregation([observation("strong.example", 1)]));
+			.mockReturnValueOnce(aggregation([observation("example.com", 1)]))
+			.mockReturnValueOnce(
+				aggregation([observation("example.com", 2)], combinedPatternMaps),
+			);
 		vi.mocked(mxRecordRetriever.findMXRecords).mockResolvedValue([]);
 		vi.mocked(domainConfidenceScorer.scoreDomain)
 			.mockReturnValueOnce({
+				domain: "example.com",
 				domainConfidence: 40,
 				verificationResult: VerificationResult.Fail,
 			})
 			.mockReturnValueOnce({
+				domain: "example.com",
 				domainConfidence: 85,
 				verificationResult: VerificationResult.Pass,
 			});
 
 		await expect(finder.findDomains(COMPANY_URL)).resolves.toMatchObject({
 			serpConducted: true,
+			patternMaps: combinedPatternMaps,
 			domainResults: [
 				{
-					domain: "strong.example",
+					domain: "example.com",
 					verificationResult: VerificationResult.Pass,
 				},
 			],
@@ -221,6 +287,7 @@ describe("DomainFinder", () => {
 		);
 		vi.mocked(mxRecordRetriever.findMXRecords).mockResolvedValue([]);
 		vi.mocked(domainConfidenceScorer.scoreDomain).mockReturnValue({
+			domain: "weak.example",
 			domainConfidence: 40,
 			verificationResult: VerificationResult.Fail,
 		});
@@ -238,7 +305,7 @@ describe("DomainFinder", () => {
 		});
 	});
 
-	test("ranks scored results and returns the remainder separately", async () => {
+	test("ranks scored results and returns only the configured number of domains", async () => {
 		const {
 			finder,
 			companyWebsiteCollector,
@@ -255,7 +322,14 @@ describe("DomainFinder", () => {
 			createEvidence(COMPANY_URL + "/contact"),
 		]);
 		vi.mocked(aggregator.aggregateEvidence).mockReturnValue(
-			aggregation(domains),
+			aggregation(
+				domains,
+				new Map<string, PatternFrequencies>([
+					["low.example.com", new Map([[EmailPattern.FirstName, 10]])],
+					["high.example.com", new Map([[EmailPattern.LastName, 1]])],
+					["medium.example.com", new Map([[EmailPattern.FirstName, 5]])],
+				]),
+			),
 		);
 		vi.mocked(mxRecordRetriever.findMXRecords).mockImplementation(
 			async (domain) => (domain === "low.example.com" ? [] : ["mx." + domain]),
@@ -278,9 +352,17 @@ describe("DomainFinder", () => {
 			"high.example.com",
 			"medium.example.com",
 		]);
-		expect(result.remainingDomainResults.map(({ domain }) => domain)).toEqual([
-			"low.example.com",
+		expect(Object.keys(result).sort()).toEqual([
+			"domainResults",
+			"patternMaps",
+			"serpConducted",
 		]);
+		expect(result.patternMaps).toEqual(
+			new Map([
+				["high.example.com", new Map([[EmailPattern.LastName, 1]])],
+				["medium.example.com", new Map([[EmailPattern.FirstName, 5]])],
+			]),
+		);
 		expect(domainConfidenceScorer.scoreDomain).toHaveBeenCalledWith(
 			COMPANY_URL + "/contact",
 			"low.example.com",

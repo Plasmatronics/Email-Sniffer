@@ -2,9 +2,12 @@ import { DomainObservation, DomainResult } from "../../domain";
 import { EmailEvidence } from "../../evidence";
 import { KnownEmailPattern } from "../../patterns";
 
+export type DomainObservations = Map<string, AggregatedDomainObservations>;
+export type PatternFrequencies = Map<KnownEmailPattern, number>;
+
 export interface AggregatedEvidence {
-	patternFreq: Map<KnownEmailPattern, number>;
-	domainObservations: Map<string, AggregatedDomainObservations>;
+	patternMaps: Map<string, PatternFrequencies>;
+	domainObservations: DomainObservations;
 }
 
 export interface AggregatedDomainObservations extends DomainObservation {
@@ -12,7 +15,7 @@ export interface AggregatedDomainObservations extends DomainObservation {
 }
 
 export interface AggregatedResults {
-	patternFreq: Map<KnownEmailPattern, number>;
+	patternMaps: Map<string, PatternFrequencies>;
 	domainResults: DomainResult[];
 }
 

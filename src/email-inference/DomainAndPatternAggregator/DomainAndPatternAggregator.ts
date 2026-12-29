@@ -11,6 +11,7 @@ import {
 	AggregatedDomainObservations,
 	AggregatedEvidence,
 	AggregatedResults,
+	PatternFrequencies,
 } from "./DomainAndPatternAggregator.types";
 
 export class DomainAndPatternAggregator {
@@ -32,20 +33,19 @@ export class DomainAndPatternAggregator {
 			companyUrl,
 		);
 		const domainResults = [...Object.values(domainResultsMap)];
-		const patternFreq = this.aggregatePatternFreq(
-			results.flatMap((res) => res.patternFreq),
+		const patternMaps = this.aggregatePatterns(
+			results.flatMap((res) => res.patternMaps),
 		);
 
 		childLogger.debug(
 			{
-				patterns: patternFreq.size,
 				domainResults: domainResults.length,
 				durationMs: Date.now() - startTime,
 			},
 			"Result Aggregation Completed",
 		);
 		return {
-			patternFreq,
+			patternMaps,
 			domainResults,
 		};
 	}
@@ -65,11 +65,10 @@ export class DomainAndPatternAggregator {
 			evidence,
 			companyUrl,
 		);
-		const patternFreq = this.buildPatternFreq(evidence);
+		const patternMaps = this.buildpatternMaps(evidence);
 
 		childLogger.debug(
 			{
-				patterns: patternFreq.size,
 				domainObservations: domainObservationsMap.size,
 				durationMs: Date.now() - startTime,
 			},
@@ -77,8 +76,31 @@ export class DomainAndPatternAggregator {
 		);
 		return {
 			domainObservations: domainObservationsMap,
-			patternFreq,
+			patternMaps,
 		};
+	}
+
+	aggregatePatterns(
+		patternMaps: Array<AggregatedResults["patternMaps"]>,
+	): AggregatedResults["patternMaps"] {
+		const aggregatedPatterns = new Map<string, PatternFrequencies>();
+
+		for (const domainPatternMaps of patternMaps) {
+			for (const [domain, patternMap] of domainPatternMaps) {
+				if (!aggregatedPatterns.has(domain))
+					aggregatedPatterns.set(domain, new Map<KnownEmailPattern, number>());
+
+				const aggregatedPatternMap = aggregatedPatterns.get(domain)!;
+				for (const [pattern, count] of patternMap) {
+					aggregatedPatternMap.set(
+						pattern,
+						(aggregatedPatternMap.get(pattern) ?? 0) + count,
+					);
+				}
+			}
+		}
+
+		return aggregatedPatterns;
 	}
 
 	private buildAggregatedDomainObservationsMap(
@@ -160,38 +182,25 @@ export class DomainAndPatternAggregator {
 		return domainMap;
 	}
 
-	private aggregatePatternFreq(
-		patternMaps: Map<KnownEmailPattern, number>[],
-	): Map<KnownEmailPattern, number> {
-		const patternFreq = new Map<KnownEmailPattern, number>();
-
-		for (const map of patternMaps) {
-			for (const [pattern, count] of map) {
-				patternFreq.set(pattern, (patternFreq.get(pattern) ?? 0) + count);
-			}
-		}
-
-		return patternFreq;
-	}
-
-	private buildPatternFreq(
+	private buildpatternMaps(
 		evidence: EmailEvidence[],
-	): Map<KnownEmailPattern, number> {
-		const patternFreq = new Map<KnownEmailPattern, number>(
-			Object.values(EmailPattern)
-				.filter((pattern) => pattern !== EmailPattern.Unknown)
-				.map((pattern) => [pattern as KnownEmailPattern, 0] as const),
-		);
+	): Map<string, PatternFrequencies> {
+		const patternMaps = new Map<string, PatternFrequencies>();
 
 		for (const { email, pattern, patternEligible } of evidence) {
 			const domain = extractDomain(email);
-			if (!domain || !patternEligible) continue;
+			if (!domain || !patternEligible || pattern === EmailPattern.Unknown)
+				continue;
 
-			if (pattern !== EmailPattern.Unknown)
-				patternFreq.set(pattern, (patternFreq.get(pattern) ?? 0) + 1);
+			if (!patternMaps.has(domain))
+				patternMaps.set(domain, new Map<KnownEmailPattern, number>());
+
+			const domainPatternMap = patternMaps.get(domain)!;
+
+			domainPatternMap.set(pattern, (domainPatternMap.get(pattern) ?? 0) + 1);
 		}
 
-		return patternFreq;
+		return patternMaps;
 	}
 
 	private resolveCatchAllStatus(

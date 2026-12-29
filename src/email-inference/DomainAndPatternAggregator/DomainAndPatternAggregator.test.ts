@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { EmailEvidence } from "../../evidence/EmailEvidenceCollector";
 import { DomainAndPatternAggregator } from "./DomainAndPatternAggregator";
+import type { PatternFrequencies } from "./DomainAndPatternAggregator.types";
 import { EmailPattern } from "../../patterns";
 import { VerificationResult } from "../../domain";
 
@@ -24,7 +25,9 @@ describe("DomainAndPatternAggregator", () => {
 		const result = aggregator.aggregateResults(
 			[
 				{
-					patternFreq: new Map([[EmailPattern.FirstName, 2]]),
+					patternMaps: new Map([
+						["example.com", new Map([[EmailPattern.FirstName, 2]])],
+					]),
 					domainResults: [
 						{
 							domain: "example.com",
@@ -38,7 +41,9 @@ describe("DomainAndPatternAggregator", () => {
 					],
 				},
 				{
-					patternFreq: new Map([[EmailPattern.FirstName, 1]]),
+					patternMaps: new Map([
+						["example.com", new Map([[EmailPattern.FirstName, 1]])],
+					]),
 					domainResults: [
 						{
 							domain: "example.com",
@@ -56,7 +61,9 @@ describe("DomainAndPatternAggregator", () => {
 		);
 
 		expect(result).toEqual({
-			patternFreq: new Map([[EmailPattern.FirstName, 3]]),
+			patternMaps: new Map([
+				["example.com", new Map([[EmailPattern.FirstName, 3]])],
+			]),
 			domainResults: [
 				{
 					domain: "example.com",
@@ -85,12 +92,12 @@ describe("DomainAndPatternAggregator", () => {
 
 		const result = aggregator.aggregateResults(
 			[
-				{ patternFreq: new Map(), domainResults: [domainResult("catch-all")] },
+				{ patternMaps: new Map(), domainResults: [domainResult("catch-all")] },
 				{
-					patternFreq: new Map(),
+					patternMaps: new Map(),
 					domainResults: [domainResult("not-catch-all")],
 				},
-				{ patternFreq: new Map(), domainResults: [domainResult("catch-all")] },
+				{ patternMaps: new Map(), domainResults: [domainResult("catch-all")] },
 			],
 			COMPANY_URL,
 		);
@@ -178,9 +185,9 @@ describe("DomainAndPatternAggregator", () => {
 		);
 
 		expect(result.domainObservations.get("example.com")?.count).toBe(2);
-		//@ts-expect-error Allow "Unknown" check for unit testing purposes
-		expect(result.patternFreq.get(EmailPattern.Unknown)).toBeUndefined();
-		expect(result.patternFreq.get(EmailPattern.FirstName)).toBe(1);
+		expect(result.patternMaps).toEqual(
+			new Map([["example.com", new Map([[EmailPattern.FirstName, 1]])]]),
+		);
 	});
 
 	test("counts ineligible evidence for domain but not pattern frequency", () => {
@@ -199,7 +206,9 @@ describe("DomainAndPatternAggregator", () => {
 		);
 
 		expect(result.domainObservations.get("example.com")?.count).toBe(2);
-		expect(result.patternFreq.get(EmailPattern.FirstName)).toBe(1);
+		expect(result.patternMaps).toEqual(
+			new Map([["example.com", new Map([[EmailPattern.FirstName, 1]])]]),
+		);
 	});
 
 	test("skips evidence whose email has no extractable domain", () => {
@@ -211,6 +220,7 @@ describe("DomainAndPatternAggregator", () => {
 		);
 
 		expect(result.domainObservations.size).toBe(0);
+		expect(result.patternMaps.size).toBe(0);
 	});
 
 	test("combines domain observations into domain results and chooses the more trusted source", () => {
@@ -218,7 +228,7 @@ describe("DomainAndPatternAggregator", () => {
 		const result = aggregator.aggregateResults(
 			[
 				{
-					patternFreq: new Map(),
+					patternMaps: new Map(),
 					domainResults: [
 						{
 							domain: "example.com",
@@ -232,7 +242,7 @@ describe("DomainAndPatternAggregator", () => {
 					],
 				},
 				{
-					patternFreq: new Map(),
+					patternMaps: new Map(),
 					domainResults: [
 						{
 							domain: "example.com",
@@ -264,13 +274,20 @@ describe("DomainAndPatternAggregator", () => {
 		const result = aggregator.aggregateResults(
 			[
 				{
-					patternFreq: new Map([[EmailPattern.FirstName, 2]]),
+					patternMaps: new Map([
+						["example.com", new Map([[EmailPattern.FirstName, 2]])],
+					]),
 					domainResults: [],
 				},
 				{
-					patternFreq: new Map([
-						[EmailPattern.FirstName, 3],
-						[EmailPattern.LastName, 1],
+					patternMaps: new Map([
+						[
+							"example.com",
+							new Map([
+								[EmailPattern.FirstName, 3],
+								[EmailPattern.LastName, 1],
+							]),
+						],
 					]),
 					domainResults: [],
 				},
@@ -278,10 +295,155 @@ describe("DomainAndPatternAggregator", () => {
 			COMPANY_URL,
 		);
 
-		expect(result.patternFreq).toEqual(
+		expect(result.patternMaps).toEqual(
 			new Map([
-				[EmailPattern.FirstName, 5],
-				[EmailPattern.LastName, 1],
+				[
+					"example.com",
+					new Map([
+						[EmailPattern.FirstName, 5],
+						[EmailPattern.LastName, 1],
+					]),
+				],
+			]),
+		);
+	});
+
+	test("counts repeated evidence and distinct patterns independently for each domain", () => {
+		const result = new DomainAndPatternAggregator().aggregateEvidence(
+			[
+				createEvidence({ email: "alice@example.com" }),
+				createEvidence({ email: "carol@other.example" }),
+				createEvidence({ email: "bob@example.com" }),
+				createEvidence({
+					email: "smith@example.com",
+					pattern: EmailPattern.LastName,
+				}),
+			],
+			COMPANY_URL,
+		);
+
+		expect(result.patternMaps).toEqual(
+			new Map([
+				[
+					"example.com",
+					new Map([
+						[EmailPattern.FirstName, 2],
+						[EmailPattern.LastName, 1],
+					]),
+				],
+				["other.example", new Map([[EmailPattern.FirstName, 1]])],
+			]),
+		);
+	});
+
+	test.each([
+		{
+			reason: "unknown patterns",
+			evidence: createEvidence({
+				email: "unknown@example.com",
+				pattern: EmailPattern.Unknown,
+			}),
+		},
+		{
+			reason: "ineligible patterns",
+			evidence: createEvidence({
+				email: "privacy@example.com",
+				patternEligible: false,
+			}),
+		},
+	])(
+		"does not create a pattern map for a domain with only $reason",
+		({ evidence }) => {
+			const result = new DomainAndPatternAggregator().aggregateEvidence(
+				[evidence],
+				COMPANY_URL,
+			);
+			expect(result.patternMaps).toEqual(new Map());
+		},
+	);
+
+	test("returns no pattern maps for empty evidence", () => {
+		const result = new DomainAndPatternAggregator().aggregateEvidence(
+			[],
+			COMPANY_URL,
+		);
+		expect(result.patternMaps).toEqual(new Map());
+	});
+
+	test("keeps domains separate when merging overlapping pattern maps", () => {
+		const result = new DomainAndPatternAggregator().aggregateResults(
+			[
+				{
+					domainResults: [],
+					patternMaps: new Map([
+						[
+							"example.com",
+							new Map([
+								[EmailPattern.FirstName, 2],
+								[EmailPattern.LastName, 1],
+							]),
+						],
+						["other.example", new Map([[EmailPattern.FirstName, 4]])],
+					]),
+				},
+				{
+					domainResults: [],
+					patternMaps: new Map<string, PatternFrequencies>([
+						["example.com", new Map([[EmailPattern.FirstName, 3]])],
+						["new.example", new Map([[EmailPattern.LastName, 2]])],
+					]),
+				},
+			],
+			COMPANY_URL,
+		);
+
+		expect(result.patternMaps).toEqual(
+			new Map([
+				[
+					"example.com",
+					new Map([
+						[EmailPattern.FirstName, 5],
+						[EmailPattern.LastName, 1],
+					]),
+				],
+				["other.example", new Map([[EmailPattern.FirstName, 4]])],
+				["new.example", new Map([[EmailPattern.LastName, 2]])],
+			]),
+		);
+	});
+
+	test("returns no pattern maps when there are no results to merge", () => {
+		const result = new DomainAndPatternAggregator().aggregateResults(
+			[],
+			COMPANY_URL,
+		);
+		expect(result.patternMaps).toEqual(new Map());
+	});
+
+	test("preserves counts when merging empty maps", () => {
+		const result = new DomainAndPatternAggregator().aggregateResults(
+			[
+				{ domainResults: [], patternMaps: new Map() },
+				{
+					domainResults: [],
+					patternMaps: new Map([
+						["example.com", new Map([[EmailPattern.FirstName, 2]])],
+					]),
+				},
+				{
+					domainResults: [],
+					patternMaps: new Map([
+						["example.com", new Map()],
+						["empty.example", new Map()],
+					]),
+				},
+			],
+			COMPANY_URL,
+		);
+		expect(result.patternMaps).toEqual(
+			new Map([
+				["example.com", new Map([[EmailPattern.FirstName, 2]])],
+				["empty.example", new Map()],
 			]),
 		);
 	});

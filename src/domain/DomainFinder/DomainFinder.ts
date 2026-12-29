@@ -3,6 +3,7 @@ import {
 	AggregatedDomainObservations,
 	AggregatedResults,
 	DomainAndPatternAggregator,
+	PatternFrequencies,
 } from "../../email-inference";
 import {
 	CompanyWebsiteCollector,
@@ -17,6 +18,7 @@ import {
 	DomainConfidenceScorer,
 	VerificationResult,
 } from "../DomainConfidenceScorer";
+import { KnownEmailPattern } from "../../patterns";
 
 export interface DomainFinderConfig {
 	numDomainsToReturn: number;
@@ -24,7 +26,6 @@ export interface DomainFinderConfig {
 
 export interface DomainSearchResults extends AggregatedResults {
 	serpConducted: boolean;
-	remainingDomainResults: DomainResult[];
 }
 
 export class DomainFinder {
@@ -100,7 +101,7 @@ export class DomainFinder {
 		companyUrl: string,
 	): Promise<DomainSearchResults> {
 		try {
-			const { patternFreq, domainObservations } =
+			const { patternMaps, domainObservations } =
 				this.domainResultAndPatternAggregator.aggregateEvidence(
 					evidence,
 					companyUrl,
@@ -143,22 +144,27 @@ export class DomainFinder {
 				0,
 				this.config.numDomainsToReturn,
 			);
-			const remainingDomainResults = rankedCandidates.slice(
-				this.config.numDomainsToReturn,
-			);
+			const topDomainPatternMaps = new Map<string, PatternFrequencies>();
+			for (const { domain } of topDomainResults) {
+				if (patternMaps.has(domain))
+					topDomainPatternMaps.set(domain, patternMaps.get(domain)!);
+				else
+					topDomainPatternMaps.set(
+						domain,
+						new Map<KnownEmailPattern, number>(),
+					);
+			}
 
 			childLogger.info(
 				{
 					domainResults: rankedCandidates.length,
-					patternsFound: patternFreq.size,
 					durationMs: Date.now() - startTime,
 				},
 				"Domain Search Complete",
 			);
 			return {
-				patternFreq,
+				patternMaps: topDomainPatternMaps,
 				domainResults: topDomainResults,
-				remainingDomainResults,
 				serpConducted,
 			};
 		} catch (err: unknown) {

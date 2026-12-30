@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, describe, test } from "vitest";
 import { resolve } from "node:path";
-import { PlaywrightWebsiteFetcher, TesseractOCRClient } from "../../src";
+import {
+	EmailGeneratorFactory,
+	PlaywrightWebsiteFetcher,
+	TesseractOCRClient,
+} from "../../src";
 import { loadEnv } from "../../src/config";
 import {
-	createEmailGenerator,
 	goldenDataSet,
 	GoldenEntry,
 	hydrateCheckpointMap,
@@ -27,12 +30,14 @@ describe("service quality benchmark", () => {
 	let fetcher: PlaywrightWebsiteFetcher | undefined;
 	let ocrClient: TesseractOCRClient | undefined;
 
+	const { tesseractCachePath, ehloHostName, fromEmail, apiKey } = loadEnv();
+
 	beforeAll(async () => {
 		hydrateCheckpointMap(checkpointMap, checkpointPath);
 		fetcher = await PlaywrightWebsiteFetcher.createFetcher({});
 		ocrClient = await TesseractOCRClient.create({
 			workerCap: 2,
-			cachePath: loadEnv().tesseractCachePath,
+			cachePath: tesseractCachePath,
 		});
 		log(
 			`--------------------${new Date().toISOString()}--------------------`,
@@ -58,7 +63,11 @@ describe("service quality benchmark", () => {
 			}
 
 			log(`Case Start: [${companyUrl}]`, logPath);
-			const generator = createEmailGenerator(fetcher, ocrClient, {});
+			const generator = new EmailGeneratorFactory(
+				fromEmail,
+				ehloHostName,
+				apiKey,
+			).createEmailGenerator(fetcher, ocrClient, {});
 			const result = await generator.inferEmail({
 				firstName: entry.firstName,
 				lastName: entry.lastName,

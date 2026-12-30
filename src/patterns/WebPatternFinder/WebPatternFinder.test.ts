@@ -4,10 +4,18 @@ import type {
 	EmailInferenceRequest,
 	EmailInferenceResults,
 } from "../../application";
-import type { DomainResult, DomainSearchResults } from "../../domain";
-import type { DomainResultAndPatternAggregator } from "../../email-inference";
+import {
+	VerificationResult,
+	type DomainResult,
+	type DomainSearchResults,
+} from "../../domain";
+import type {
+	AggregatedEvidence,
+	DomainAndPatternAggregator,
+	PatternFrequencies,
+} from "../../email-inference";
 import type { InferredEmailConfidenceScorer } from "../../email-inference";
-import { EmailPattern, type KnownEmailPattern } from "../emailPatterns";
+import { EmailPattern } from "../emailPatterns";
 import type { WebSearchCollector } from "../../evidence";
 import type { SMTPVerificationResult, SMTPVerifier } from "../../verification";
 import { WebPatternFinder } from "./WebPatternFinder";
@@ -19,39 +27,38 @@ const ACCEPTED: SMTPVerificationResult = {
 	message: "mailbox accepted",
 };
 
-function createDomainResult(values: Partial<DomainResult> = {}): DomainResult {
+function domain(values: Partial<DomainResult> = {}): DomainResult {
 	return {
 		domain: "example.com",
+		source: "https://example.com/contact",
 		mxRecords: MX_RECORDS,
-		domainConfidence: 100,
+		domainConfidence: 90,
 		catchAll: "unknown",
 		count: 1,
+		verificationResult: VerificationResult.Pass,
 		...values,
 	};
 }
-
-function createSearchResults(
+function searchResults(
 	values: Partial<DomainSearchResults> = {},
 ): DomainSearchResults {
 	return {
-		domainResults: [createDomainResult()],
-		patternFreq: new Map(),
+		domainResults: [domain()],
+		patternMaps: new Map([
+			["example.com", new Map([[EmailPattern.FirstNameDotLastName, 1]])],
+		]),
 		serpConducted: false,
 		...values,
 	};
 }
-
-function createRequest(): EmailInferenceRequest {
+function request(): EmailInferenceRequest {
 	return {
 		firstName: "Alice",
 		lastName: "Smith",
 		companyUrl: "https://example.com",
 	};
 }
-
-function createSuccessfulResult(
-	candidate: EmailInferenceCandidate,
-): EmailInferenceResults {
+function success(candidate: EmailInferenceCandidate): EmailInferenceResults {
 	return {
 		catchAll:
 			candidate.catchAll === "conflicting" ? "unknown" : candidate.catchAll,
@@ -63,83 +70,73 @@ function createSuccessfulResult(
 }
 
 function createFinder(
-	webSearchEvidence: unknown[] = [],
-	webSearchAggregation = {
-		domainResults: [],
-		patternFreq: new Map<KnownEmailPattern, number>(),
+	evidence: unknown[] = [],
+	aggregation: AggregatedEvidence = {
+		domainObservations: new Map(),
+		patternMaps: new Map(),
 	},
-	combinedAggregation = {
-		domainResults: [createDomainResult()],
-		patternFreq: new Map<KnownEmailPattern, number>([
-			[EmailPattern.FirstNameDotLastName, 1],
-		]),
-	},
-): {
-	finder: WebPatternFinder;
-	collect: ReturnType<typeof vi.fn>;
-	aggregateEvidence: ReturnType<typeof vi.fn>;
-	aggregateResults: ReturnType<typeof vi.fn>;
-	verify: ReturnType<typeof vi.fn>;
-	score: ReturnType<typeof vi.fn>;
-} {
-	const collect = vi.fn().mockResolvedValue(webSearchEvidence);
-	const webSearchEvidenceCollector = {
-		collect,
-	} as unknown as WebSearchCollector;
-	const aggregateEvidence = vi.fn().mockResolvedValue(webSearchAggregation);
-	const aggregateResults = vi.fn().mockReturnValue(combinedAggregation);
-	const domainResultAndPatternAggregator = {
-		aggregateEvidence,
-		aggregateResults,
-	} as unknown as DomainResultAndPatternAggregator;
+) {
+	const collect = vi.fn().mockResolvedValue(evidence);
+	const aggregateEvidence = vi.fn().mockReturnValue(aggregation);
+	const aggregatePatterns = vi.fn((maps: Map<string, PatternFrequencies>[]) => {
+		const result = new Map<string, PatternFrequencies>();
+		for (const map of maps)
+			for (const [domainName, frequencies] of map) {
+				const combined = result.get(domainName) ?? new Map(frequencies);
+				if (!result.has(domainName)) result.set(domainName, combined);
+				else
+					for (const [pattern, count] of frequencies)
+						combined.set(pattern, (combined.get(pattern) ?? 0) + count);
+			}
+		return result;
+	});
 	const verify = vi.fn().mockResolvedValue(ACCEPTED);
-	const smtpVerifier = { verify } as unknown as SMTPVerifier;
 	const score = vi.fn((candidate: EmailInferenceCandidate) =>
-		createSuccessfulResult(candidate),
+		success(candidate),
 	);
-	const inferredEmailConfidenceScorer = {
-		scoreSingleCandidate: score,
-	} as unknown as InferredEmailConfidenceScorer;
-
+	const finder = new WebPatternFinder(
+		{ collect } as unknown as WebSearchCollector,
+		{
+			aggregateEvidence,
+			aggregatePatterns,
+		} as unknown as DomainAndPatternAggregator,
+		{ verify } as unknown as SMTPVerifier,
+		{ scoreSingleCandidate: score } as unknown as InferredEmailConfidenceScorer,
+	);
 	return {
-		finder: new WebPatternFinder(
-			webSearchEvidenceCollector,
-			domainResultAndPatternAggregator,
-			smtpVerifier,
-			inferredEmailConfidenceScorer,
-		),
+		finder,
 		collect,
 		aggregateEvidence,
-		aggregateResults,
+		aggregatePatterns,
 		verify,
 		score,
 	};
 }
 
 describe("WebPatternFinder", () => {
-	test("returns a candidate from the most popular combined pattern", async () => {
-		const topDomain = createDomainResult({
-			domain: "higher-confidence.com",
-			domainConfidence: 90,
+	test("passes the ranked shortlist and scores the combined frequencies for its domain", async () => {
+		const top = domain({ domain: "higher-confidence.com" });
+		const original = new Map<string, PatternFrequencies>([
+			[top.domain, new Map([[EmailPattern.FirstNameDotLastName, 3]])],
+		]);
+		const web = new Map<string, PatternFrequencies>([
+			[top.domain, new Map([[EmailPattern.FirstNameDotLastName, 2]])],
+		]);
+		const {
+			finder,
+			collect,
+			aggregateEvidence,
+			aggregatePatterns,
+			verify,
+			score,
+		} = createFinder([{ email: "alice.smith@higher-confidence.com" }], {
+			domainObservations: new Map(),
+			patternMaps: web,
 		});
-		const { finder, collect, aggregateEvidence, aggregateResults, verify } =
-			createFinder(
-				[{ email: "alice.smith@higher-confidence.com" }],
-				{
-					domainResults: [],
-					patternFreq: new Map(),
-				},
-				{
-					domainResults: [topDomain],
-					patternFreq: new Map([[EmailPattern.FirstNameDotLastName, 4]]),
-				},
-			);
-
 		const result = await finder.findPatterns(
-			createSearchResults(),
-			createRequest(),
+			searchResults({ domainResults: [top], patternMaps: original }),
+			request(),
 		);
-
 		expect(result).toMatchObject({
 			success: true,
 			inferredEmail: "alice.smith@higher-confidence.com",
@@ -147,107 +144,86 @@ describe("WebPatternFinder", () => {
 		});
 		expect(collect).toHaveBeenCalledWith({
 			companyUrl: "https://example.com",
-			topChoiceDomain: "example.com",
+			rankedDomains: [top],
 		});
-		expect(aggregateEvidence).toHaveBeenCalledOnce();
-		expect(aggregateResults).toHaveBeenCalledOnce();
+		expect(aggregateEvidence).toHaveBeenCalledWith(
+			[{ email: "alice.smith@higher-confidence.com" }],
+			"https://example.com",
+		);
+		expect(aggregatePatterns).toHaveBeenCalledWith([web, original]);
 		expect(verify).toHaveBeenCalledWith(
 			"alice.smith@higher-confidence.com",
 			MX_RECORDS,
 		);
+		expect(score).toHaveBeenCalledWith(
+			expect.objectContaining({ email: "alice.smith@higher-confidence.com" }),
+			new Map([[EmailPattern.FirstNameDotLastName, 5]]),
+		);
 	});
 
-	test("reuses existing evidence without repeating a previously conducted SERP", async () => {
-		const {
-			finder,
-			collect,
-			aggregateEvidence,
-			aggregateResults,
-			verify,
-			score,
-		} = createFinder();
-		const patternFreq = new Map<KnownEmailPattern, number>([
+	test("reuses existing domain maps when SERP was already conducted", async () => {
+		const patterns: PatternFrequencies = new Map([
 			[EmailPattern.FirstNameDotLastName, 3],
 		]);
-
-		const result = await finder.findPatterns(
-			createSearchResults({ serpConducted: true, patternFreq }),
-			createRequest(),
+		const { finder, collect, aggregateEvidence, aggregatePatterns, score } =
+			createFinder();
+		await finder.findPatterns(
+			searchResults({
+				serpConducted: true,
+				patternMaps: new Map([["example.com", patterns]]),
+			}),
+			request(),
 		);
-
-		expect(result).toMatchObject({
-			success: true,
-			inferredEmail: "alice.smith@example.com",
-			pattern: EmailPattern.FirstNameDotLastName,
-		});
 		expect(collect).not.toHaveBeenCalled();
 		expect(aggregateEvidence).not.toHaveBeenCalled();
-		expect(aggregateResults).not.toHaveBeenCalled();
-		expect(verify).toHaveBeenCalledWith("alice.smith@example.com", MX_RECORDS);
-		expect(score).toHaveBeenCalledWith(
-			expect.objectContaining({
-				email: "alice.smith@example.com",
-				smtpVerificationResult: ACCEPTED,
-			}),
-			patternFreq,
-		);
+		expect(aggregatePatterns).not.toHaveBeenCalled();
+		expect(score).toHaveBeenCalledWith(expect.anything(), patterns);
 	});
 
-	test("returns failure when previously searched evidence has no pattern", async () => {
+	test("fails when a domain has no patterns", async () => {
 		const { finder, collect } = createFinder();
-
 		const result = await finder.findPatterns(
-			createSearchResults({ serpConducted: true }),
-			createRequest(),
+			searchResults({
+				serpConducted: true,
+				patternMaps: new Map([["example.com", new Map()]]),
+			}),
+			request(),
 		);
-
 		expect(result).toMatchObject({
 			success: false,
-			reason: expect.stringContaining(
-				"Could not retrieve top pattern or domain result",
-			),
+			reason: expect.stringContaining("Could not retrieve a top pattern"),
 		});
 		expect(collect).not.toHaveBeenCalled();
 	});
 
-	test("returns failure when previously searched evidence has no eligible domain", async () => {
+	test("fails when there is no catch-all eligible domain", async () => {
 		const { finder, collect } = createFinder();
-
 		const result = await finder.findPatterns(
-			createSearchResults({
+			searchResults({
 				serpConducted: true,
-				domainResults: [createDomainResult({ catchAll: "not-catch-all" })],
-				patternFreq: new Map([[EmailPattern.FirstNameDotLastName, 3]]),
+				domainResults: [domain({ catchAll: "not-catch-all" })],
 			}),
-			createRequest(),
+			request(),
 		);
-
 		expect(result).toMatchObject({
 			success: false,
-			reason: expect.stringContaining(
-				"Could not retrieve top pattern or domain result",
-			),
+			reason: expect.stringContaining("Could not retrieve domain result"),
 		});
 		expect(collect).not.toHaveBeenCalled();
 	});
 
 	test.each([false, true])(
-		"returns failure when the scorer rejects the candidate (serpConducted: %s)",
+		"returns failure when the scorer rejects (serpConducted: %s)",
 		async (serpConducted) => {
 			const { finder, score } = createFinder();
 			score.mockReturnValue({
 				success: false,
 				reason: "score below threshold",
 			});
-
 			const result = await finder.findPatterns(
-				createSearchResults({
-					serpConducted,
-					patternFreq: new Map([[EmailPattern.FirstNameDotLastName, 3]]),
-				}),
-				createRequest(),
+				searchResults({ serpConducted }),
+				request(),
 			);
-
 			expect(result).toMatchObject({
 				success: false,
 				reason: expect.stringContaining("No suitable candidates found"),
@@ -255,27 +231,33 @@ describe("WebPatternFinder", () => {
 		},
 	);
 
-	test("passes the combined pattern frequencies to the scorer", async () => {
-		const originalPatternFreq = new Map<KnownEmailPattern, number>([
-			[EmailPattern.FirstNameDotLastName, 2],
+	test("preserves other domains' maps while merging evidence", async () => {
+		const top = domain();
+		const other = domain({ domain: "other.example" });
+		const original = new Map<string, PatternFrequencies>([
+			[top.domain, new Map([[EmailPattern.FirstNameDotLastName, 2]])],
+			[other.domain, new Map([[EmailPattern.FirstName, 4]])],
 		]);
-		const combinedPatternFreq = new Map<KnownEmailPattern, number>([
-			[EmailPattern.FirstNameDotLastName, 5],
+		const web = new Map<string, PatternFrequencies>([
+			[top.domain, new Map([[EmailPattern.FirstNameDotLastName, 3]])],
 		]);
-		const { finder, score } = createFinder(
-			[],
-			{ domainResults: [], patternFreq: new Map() },
-			{
-				domainResults: [createDomainResult()],
-				patternFreq: combinedPatternFreq,
-			},
-		);
-
+		const { finder, score } = createFinder([], {
+			domainObservations: new Map(),
+			patternMaps: web,
+		});
 		await finder.findPatterns(
-			createSearchResults({ patternFreq: originalPatternFreq }),
-			createRequest(),
+			searchResults({ domainResults: [top, other], patternMaps: original }),
+			request(),
 		);
-
-		expect(score).toHaveBeenCalledWith(expect.anything(), combinedPatternFreq);
+		expect(score).toHaveBeenCalledWith(
+			{
+				email: "alice.smith@example.com",
+				pattern: EmailPattern.FirstNameDotLastName,
+				smtpVerificationResult: ACCEPTED,
+				catchAll: "unknown",
+				domainConfidence: 90,
+			},
+			new Map([[EmailPattern.FirstNameDotLastName, 5]]),
+		);
 	});
 });

@@ -8,10 +8,6 @@ import { DomainSearchResults } from "../../domain";
 import { SMTPPatternFinder } from "../SMTPPatternFinder";
 import { WebPatternFinder } from "../WebPatternFinder";
 
-export interface PatternFinderConfig {
-	catchAllEmailLocalPart: string;
-}
-
 export class PatternFinder {
 	private readonly serviceName = "PatternFinder";
 

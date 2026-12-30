@@ -1,51 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import {
-	companyWebsiteCollectionConfig,
-	domainFinderConfig,
-	inferredEmailConfidenceScorerConfig,
-	ocrPdfExtractionStrategyConfig,
-	patternFinderConfig,
-	slidingWindowPatternInferenceStrategyConfig,
-	webSearcherConfig,
-	webSearcherQueryAddons,
-} from "../../config";
-import { DomainConfidenceScorer } from "../../domain/DomainConfidenceScorer";
-import { DomainResultAndPatternAggregator } from "../../email-inference/DomainResultAndPatternAggregator";
-import {
-	EmailPatternInferrer,
-	PatternFinder,
-	SMTPPatternFinder,
-	WebPatternFinder,
-} from "../../patterns";
-import { InferredEmailConfidenceScorer } from "../../email-inference/InferredEmailConfidenceScorer";
-import {
-	CompanyWebsiteCollector,
-	WebSearchCollector,
-} from "../../evidence/EmailEvidenceCollector";
-import {
-	CompromisePeopleFinder,
-	DictionaryLookup,
-	SerpClient,
-	TesseractOCRClient,
-} from "../../integrations";
-import { DocumentClamper } from "../../processing/DocumentClamper";
-import { EmailExtractor } from "../../processing/EmailExtractor";
-import { TextChunker } from "../../processing/TextChunker";
-import { SlidingWindowPatternInferenceStrategy } from "../../patterns/EmailPatternInferrer/patternInferenceStrategy";
-import { WebSearcher } from "../../search/WebSearcher";
-import { MXRecordRetriever } from "../../verification/MXRecordRetriever";
-import { SMTPVerifier } from "../../verification/SMTPVerifier";
-import {
-	HTMLParserStrategy,
-	OCRExtractionStrategy,
-	PDFParserStrategy,
-	TextExtractionStrategy,
-} from "../../crawling/parsers";
-import { WebsiteEmailCrawler } from "../../crawling/WebsiteEmailCrawler";
+import { TesseractOCRClient } from "../../integrations";
 import { PlaywrightWebsiteFetcher } from "../../crawling/WebsiteFetcher/PlaywrightWebsiteFetcher";
-import { EmailGenerator } from "./EmailGenerator";
-import { DomainFinder } from "../../domain/DomainFinder";
-import { LinkExtractor } from "../../processing";
+import { EmailGeneratorFactory } from "../EmailGeneratorFactory";
 
 const fromMailbox = process.env.FROM_MAILBOX;
 const ehloHostName = process.env.SMTP_EHLO_HOSTNAME;
@@ -66,93 +22,27 @@ const smokeTestEnabled = Boolean(
 
 describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 	let websiteFetcher: PlaywrightWebsiteFetcher;
+	let ocrClient: TesseractOCRClient;
 
 	beforeAll(async () => {
 		websiteFetcher = await PlaywrightWebsiteFetcher.createFetcher({});
+		ocrClient = await TesseractOCRClient.create({
+			workerCap: 2,
+			cachePath: tesseractCachePath!,
+		});
 	});
 
 	afterAll(async () => {
 		if (websiteFetcher) await websiteFetcher.close();
+		if (ocrClient) await ocrClient.shutdownScheduler();
 	});
 
 	test("EmailGenerator Integration Test", async () => {
-		const linkExtractor = new LinkExtractor();
-		const ocrPdfExtractionStrategy = new OCRExtractionStrategy(
-			ocrPdfExtractionStrategyConfig,
-			await TesseractOCRClient.create({
-				workerCap: 2,
-				cachePath: tesseractCachePath!,
-			}),
-			linkExtractor,
-		);
-		const textPdfExtractionStrategy = new TextExtractionStrategy(linkExtractor);
-
-		const websiteCrawler = new WebsiteEmailCrawler(
-			[
-				new HTMLParserStrategy(),
-				new PDFParserStrategy(
-					textPdfExtractionStrategy,
-					ocrPdfExtractionStrategy,
-				),
-			],
-			new EmailExtractor(new TextChunker(), new DocumentClamper()),
-			new EmailPatternInferrer(new TextChunker(), [
-				new SlidingWindowPatternInferenceStrategy(
-					slidingWindowPatternInferenceStrategyConfig,
-					new DictionaryLookup(),
-					new CompromisePeopleFinder(),
-				),
-			]),
-			websiteFetcher,
-		);
-		const domainConfidenceScorer = new DomainConfidenceScorer();
-		const mxRecordRetriever = new MXRecordRetriever();
-		const webSearcher = new WebSearcher(new SerpClient(apiKey!), {
-			queryAddons: webSearcherQueryAddons,
-		});
-
-		const companyWebsiteEmailEvidenceCollector = new CompanyWebsiteCollector(
-			{
-				websiteCrawler,
-				domainConfidenceScorer,
-			},
-			companyWebsiteCollectionConfig,
-		);
-		const webSearchEmailEvidenceCollector = new WebSearchCollector(
-			{
-				websiteCrawler,
-				domainConfidenceScorer,
-				webSearcher,
-			},
-			webSearcherConfig,
-		);
-		const domainResultAndPatternAggregator =
-			new DomainResultAndPatternAggregator(mxRecordRetriever);
-		const smtpVerifier = new SMTPVerifier(fromMailbox!, ehloHostName!);
-		const inferredEmailConfidenceScorer = new InferredEmailConfidenceScorer(
-			inferredEmailConfidenceScorerConfig,
-		);
-		const domainFinder = new DomainFinder(
-			companyWebsiteEmailEvidenceCollector,
-			domainResultAndPatternAggregator,
-			webSearchEmailEvidenceCollector,
-			domainFinderConfig,
-		);
-		const patternFinder = new PatternFinder(
-			new SMTPPatternFinder(
-				smtpVerifier,
-				inferredEmailConfidenceScorer,
-				patternFinderConfig,
-			),
-			new WebPatternFinder(
-				webSearchEmailEvidenceCollector,
-				domainResultAndPatternAggregator,
-				smtpVerifier,
-				inferredEmailConfidenceScorer,
-			),
-		);
-
-		const generator = new EmailGenerator(domainFinder, patternFinder);
+		const generator = new EmailGeneratorFactory(
+			fromMailbox!,
+			ehloHostName!,
+			apiKey!,
+		).createEmailGenerator(websiteFetcher, ocrClient, {});
 
 		const result = await generator.inferEmail({
 			firstName: smokeTestFirstName!,

@@ -56,6 +56,21 @@ describe("InferredEmailConfidenceScorer", () => {
 		).toThrow("Weights do not add to a total of 100");
 	});
 
+	test.each([
+		{ domainWeight: -1, patternWeight: 1, smtpWeight: 1 },
+		{ domainWeight: -1, patternWeight: 50, smtpWeight: 51 },
+		{ domainWeight: NaN, patternWeight: 0, smtpWeight: 1 },
+		{ domainWeight: Infinity, patternWeight: 0, smtpWeight: 1 },
+	])("rejects negative or non-finite weights: %j", (weights) => {
+		expect(
+			() =>
+				new InferredEmailConfidenceScorer({
+					...inferredEmailConfidenceScorerConfig,
+					weights,
+				}),
+		).toThrow("Weights must be finite and nonnegative");
+	});
+
 	test("normalizes percentage weights before scoring", () => {
 		const result = scoreWith(
 			{

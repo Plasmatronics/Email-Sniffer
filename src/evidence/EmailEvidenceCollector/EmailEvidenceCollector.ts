@@ -11,5 +11,4 @@ export abstract class EmailEvidenceCollector<Input, Dependencies, Config> {
 
 export interface EmailEvidence extends PatternInference {
 	source: string;
-	domainConfidence: number;
 }

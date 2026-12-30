@@ -1,47 +1,12 @@
-import {
-	companyWebsiteCollectionConfig,
-	domainFinderConfig,
-	inferredEmailConfidenceScorerConfig,
-	loadEnv,
-	ocrPdfExtractionStrategyConfig,
-	patternFinderConfig,
-	slidingWindowPatternInferenceStrategyConfig,
-	webSearcherConfig,
-	webSearcherQueryAddons,
-} from "./src/config";
+import { loadEnv } from "./src/config";
 import express from "express";
 import z from "zod";
 import {
-	DomainConfidenceScorer,
-	DocumentClamper,
-	EmailExtractor,
-	EmailGenerator,
-	HTMLParserStrategy,
-	MXRecordRetriever,
-	PDFParserStrategy,
-	SMTPVerifier,
-	TextChunker,
-	WebsiteEmailCrawler,
 	SerpClient,
 	SnifferIntegration,
-	EmailPatternInferrer,
-	WebSearcher,
-	WebSearchCollector,
-	CompanyWebsiteCollector,
-	DomainResultAndPatternAggregator,
-	InferredEmailConfidenceScorer,
 	PlaywrightWebsiteFetcher,
-	DomainFinder,
-	PatternFinder,
-	SMTPPatternFinder,
-	WebPatternFinder,
-	LinkExtractor,
-	OCRExtractionStrategy,
 	TesseractOCRClient,
-	TextExtractionStrategy,
-	SlidingWindowPatternInferenceStrategy,
-	DictionaryLookup,
-	CompromisePeopleFinder,
+	EmailGeneratorFactory,
 } from "./src";
 
 const {
@@ -78,74 +43,11 @@ try {
 	process.exit(1);
 }
 
-const linkExtractor = new LinkExtractor();
-const ocrPdfExtractionStrategy = new OCRExtractionStrategy(
-	ocrPdfExtractionStrategyConfig,
-	ocrClient,
-	linkExtractor,
-);
-const textPdfExtractionStrategy = new TextExtractionStrategy(linkExtractor);
-
-const webSearcher = new WebSearcher(new SerpClient(apiKey), {
-	queryAddons: webSearcherQueryAddons,
-});
-const websiteCrawler = new WebsiteEmailCrawler(
-	[
-		new HTMLParserStrategy(),
-		new PDFParserStrategy(textPdfExtractionStrategy, ocrPdfExtractionStrategy),
-	],
-	new EmailExtractor(new TextChunker(), new DocumentClamper()),
-	new EmailPatternInferrer(new TextChunker(), [
-		new SlidingWindowPatternInferenceStrategy(
-			slidingWindowPatternInferenceStrategyConfig,
-			new DictionaryLookup(),
-			new CompromisePeopleFinder(),
-		),
-	]),
-	websiteFetcher,
-);
-const domainConfidenceScorer = new DomainConfidenceScorer();
-const mxRecordRetriever = new MXRecordRetriever();
-
-const companyWebsiteEmailEvidenceCollector = new CompanyWebsiteCollector(
-	{ websiteCrawler, domainConfidenceScorer },
-	companyWebsiteCollectionConfig,
-);
-const webSearchEmailEvidenceCollector = new WebSearchCollector(
-	{
-		webSearcher,
-		websiteCrawler,
-		domainConfidenceScorer,
-	},
-	webSearcherConfig,
-);
-const domainResultAndPatternAggregator = new DomainResultAndPatternAggregator(
-	mxRecordRetriever,
-);
-const smtpVerifier = new SMTPVerifier(fromEmail, ehloHostName);
-const inferredEmailConfidenceScorer = new InferredEmailConfidenceScorer(
-	inferredEmailConfidenceScorerConfig,
-);
-const domainFinder = new DomainFinder(
-	companyWebsiteEmailEvidenceCollector,
-	domainResultAndPatternAggregator,
-	webSearchEmailEvidenceCollector,
-	domainFinderConfig,
-);
-const patternFinder = new PatternFinder(
-	new SMTPPatternFinder(
-		smtpVerifier,
-		inferredEmailConfidenceScorer,
-		patternFinderConfig,
-	),
-	new WebPatternFinder(
-		webSearchEmailEvidenceCollector,
-		domainResultAndPatternAggregator,
-		smtpVerifier,
-		inferredEmailConfidenceScorer,
-	),
-);
-const emailGenerator = new EmailGenerator(domainFinder, patternFinder);
+const emailGenerator = new EmailGeneratorFactory(
+	fromEmail,
+	ehloHostName,
+	apiKey,
+).createEmailGenerator(websiteFetcher, ocrClient, {});
 
 const app = express();
 app.use(express.json());

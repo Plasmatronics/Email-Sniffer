@@ -6,3 +6,5 @@ export * from "./domain";
 export * from "./isPdfBuffer";
 export * from "./getResponseDocumentType";
 export * from "./normalizeNameWord";
+export * from "./scoring";
+export * from "./getSourceConfidence";

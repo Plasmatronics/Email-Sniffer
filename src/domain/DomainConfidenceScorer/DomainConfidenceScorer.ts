@@ -4,37 +4,41 @@ import {
 	VerificationResult,
 	VerifiedDomainData,
 } from "./DomainConfidenceScorer.types";
-import { TRUSTED_PAGE_PATHS } from "./trustedPagePaths";
 import {
-	getKeywordsFromUrl,
+	clampScore,
+	normalizeWeights,
+	getSourceConfidence,
 	getSecondLevelDomain,
-	getUrlWeightFromKeywords,
 } from "../../utils";
 import { logger } from "../../infrastructure";
-import { Logger } from "pino";
+import type { Logger } from "pino";
 
-const DEFAULT_DOMAIN_CONFIDENCE_SCORER_CONFIG = {
-	substringMatchPassThreshold: 50,
-	overallPassThreshold: 65,
-	overallFailMaximum: 20,
-};
-
+const MAX_SCORE = 100;
 const MIN_ALLOWABLE_DOMAIN_LENGTH = 3;
-export const SUBSTRING_MATCH_CONFIDENCE_INCREASE = 25;
-const PERFECT_OVERLAP = 100;
-export const FOUND_ON_COMPANY_PAGE_MIN_SCORE = 15;
+
+const FREQUENCY_CONFIDENCE_EXPONENT = 3;
+const ASYMPTOTIC_SAMPLE_SIZE_FACTOR = 0.65;
 
 export class DomainConfidenceScorer {
 	private readonly serviceName = "DomainConfidenceScorer";
 
-	constructor(
-		private domainConfidenceScorerConfig: DomainConfidenceScorerConfig = DEFAULT_DOMAIN_CONFIDENCE_SCORER_CONFIG,
-	) {}
+	constructor(private config: DomainConfidenceScorerConfig) {
+		const normalizedWeights = normalizeWeights(config.weights);
+		const normalizedPassingScore = clampScore(config.passingScore);
+		this.config = {
+			...this.config,
+			weights: normalizedWeights,
+			passingScore: normalizedPassingScore,
+		};
+	}
 
-	validateDomain(
+	scoreDomain(
 		source: string,
 		domain: string,
 		companyUrl: string,
+		timesEncountered: number,
+		totalDomainEncounters: number,
+		mxRecordsExist: boolean,
 	): VerifiedDomainData {
 		const startTime = Date.now();
 		const childLogger = logger.child({
@@ -44,18 +48,45 @@ export class DomainConfidenceScorer {
 			companyUrl,
 		});
 		childLogger.debug("Validating domain");
-		let domainConfidence = 0;
-		domainConfidence = this.validateDomainSource(
-			domainConfidence,
+
+		const validatedRequest = this.validateDomainAndUrls(
 			source,
-			companyUrl,
-			childLogger,
-		);
-		domainConfidence = this.validateSubstringMatch(
-			domainConfidence,
 			domain,
 			companyUrl,
 			childLogger,
+		);
+		if (!validatedRequest) {
+			return {
+				domain,
+				domainConfidence: 0,
+				verificationResult: VerificationResult.Fail,
+			};
+		}
+		const { companySLD, candidateSLD } = validatedRequest;
+
+		const sourceContribution =
+			getSourceConfidence(source, companyUrl) *
+			this.config.weights.sourceWeight;
+		const frequencyContribution =
+			this.calculateFrequencyContribution(
+				timesEncountered,
+				totalDomainEncounters,
+				childLogger,
+			) * this.config.weights.frequencyWeight;
+		const substringContribution =
+			this.calculateSubstringContribution(candidateSLD, companySLD) *
+			this.config.weights.substringWeight;
+		const mxContribution =
+			this.calculateMxContribution(mxRecordsExist) *
+			this.config.weights.mxWeight;
+
+		const domainConfidence = clampScore(
+			Math.ceil(
+				sourceContribution +
+					frequencyContribution +
+					substringContribution +
+					mxContribution,
+			),
 		);
 		const verificationResult = this.getVerificationResult(domainConfidence);
 
@@ -74,95 +105,96 @@ export class DomainConfidenceScorer {
 		};
 	}
 
-	private getVerificationResult(domainConfidence: number): VerificationResult {
-		if (
-			domainConfidence >= this.domainConfidenceScorerConfig.overallPassThreshold
-		)
-			return VerificationResult.Pass;
-		else if (
-			domainConfidence <= this.domainConfidenceScorerConfig.overallFailMaximum
-		)
-			return VerificationResult.Fail;
-		else return VerificationResult.Uncertain;
-	}
-
-	private updateDomainConfidence(
-		domainConfidence: number,
-		amount: number,
-	): number {
-		return Math.min(Math.max(0, domainConfidence + amount), 100);
-	}
-
-	private validateDomainSource(
-		domainConfidence: number,
+	private validateDomainAndUrls(
 		source: string,
-		companyUrl: string,
-		childLogger: Logger,
-	): number {
-		const normalizedSourceUrl = this.normalizeUrlToDomain(source);
-		const normalizedCompanyUrl = this.normalizeUrlToDomain(companyUrl);
-		if (!normalizedSourceUrl || !normalizedCompanyUrl) {
-			childLogger.warn("Source URL Domain Extraction Failed");
-
-			if (!normalizedCompanyUrl)
-				childLogger.warn("Company URL Domain Extraction Failed");
-			return 0;
-		}
-
-		let addedConfidence = 0;
-		if (normalizedCompanyUrl === normalizedSourceUrl)
-			addedConfidence += this.getUrlConfidenceScore(source, childLogger);
-
-		return this.updateDomainConfidence(domainConfidence, addedConfidence);
-	}
-
-	private getUrlConfidenceScore(url: string, childLogger: Logger): number {
-		try {
-			const keywords = getKeywordsFromUrl(url);
-			const urlConfidenceScore = getUrlWeightFromKeywords(
-				keywords,
-				TRUSTED_PAGE_PATHS,
-			);
-
-			return Math.max(FOUND_ON_COMPANY_PAGE_MIN_SCORE, urlConfidenceScore);
-		} catch (err: unknown) {
-			childLogger.warn({ err }, "Failed to get URL Confidence Score");
-
-			return 0;
-		}
-	}
-
-	private validateSubstringMatch(
-		domainConfidence: number,
 		domain: string,
 		companyUrl: string,
 		childLogger: Logger,
+	):
+		| {
+				normalizedSourceDomain: string;
+				normalizedCompanyDomain: string;
+				companySLD: string;
+				candidateSLD: string;
+		  }
+		| undefined {
+		const normalizedSourceDomain = this.normalizeUrlToDomain(source);
+		if (!normalizedSourceDomain)
+			childLogger.warn("Source URL Domain Extraction Failed");
+
+		const normalizedCompanyDomain = this.normalizeUrlToDomain(companyUrl);
+		const normalizedCandidateDomain = this.normalizeUrlToDomain(domain);
+		const companySLD = getSecondLevelDomain(normalizedCompanyDomain);
+		const candidateSLD = getSecondLevelDomain(normalizedCandidateDomain);
+		if (
+			!normalizedCompanyDomain ||
+			!normalizedCandidateDomain ||
+			!companySLD ||
+			!candidateSLD
+		) {
+			childLogger.warn("Candidate or company domain extraction failed");
+			return undefined;
+		}
+
+		return {
+			normalizedSourceDomain,
+			normalizedCompanyDomain,
+			companySLD,
+			candidateSLD,
+		};
+	}
+
+	private calculateMxContribution(mxRecord: boolean): number {
+		return mxRecord ? 100 : 0;
+	}
+
+	private getVerificationResult(domainConfidence: number): VerificationResult {
+		if (domainConfidence >= this.config.passingScore)
+			return VerificationResult.Pass;
+
+		return VerificationResult.Fail;
+	}
+
+	private calculateFrequencyContribution(
+		timesEncountered: number,
+		totalDomainEncounters: number,
+		childLogger: Logger,
 	): number {
-		const companyUrlOriginal = this.normalizeUrlToDomain(companyUrl);
-		const unverifiedDomainOriginal = domain;
-		if (!companyUrlOriginal) {
-			childLogger.warn("Domain Extraction From Company URL Failed");
-
+		if (!this.checkFrequencyValidity(timesEncountered, totalDomainEncounters)) {
+			childLogger.warn("Frequency validation failed");
 			return 0;
 		}
+		const proportion = timesEncountered / totalDomainEncounters;
 
-		const companyUrlSLD = getSecondLevelDomain(companyUrlOriginal);
-		const unverifiedSLD = getSecondLevelDomain(unverifiedDomainOriginal);
+		const candidateDomainStrength = proportion ** FREQUENCY_CONFIDENCE_EXPONENT;
+		const otherDomainStrength =
+			(1 - proportion) ** FREQUENCY_CONFIDENCE_EXPONENT;
+		const dominance =
+			candidateDomainStrength / (candidateDomainStrength + otherDomainStrength);
+		const evidenceStrength =
+			totalDomainEncounters /
+			(totalDomainEncounters + ASYMPTOTIC_SAMPLE_SIZE_FACTOR);
 
-		if (!companyUrlSLD || !unverifiedSLD) {
-			if (!companyUrlSLD)
-				childLogger.warn(
-					"Second Level Domain Extraction Failed From Company URL",
-				);
+		return dominance * evidenceStrength * MAX_SCORE;
+	}
 
-			if (!unverifiedSLD)
-				childLogger.warn(
-					{ domain },
-					"Second Level Domain Extraction Failed From Domain",
-				);
-			return 0;
-		}
+	private checkFrequencyValidity(
+		timesEncountered: number,
+		totalDomainEncounters: number,
+	): boolean {
+		return (
+			Number.isInteger(timesEncountered) &&
+			Number.isInteger(totalDomainEncounters) &&
+			timesEncountered >= 0 &&
+			totalDomainEncounters > 0 &&
+			timesEncountered <= totalDomainEncounters
+		);
+	}
 
+	private calculateSubstringContribution(
+		unverifiedSLD: string,
+		companyUrlSLD: string,
+	): number {
 		const shorterStr =
 			companyUrlSLD.length > unverifiedSLD.length
 				? unverifiedSLD
@@ -172,27 +204,16 @@ export class DomainConfidenceScorer {
 				? companyUrlSLD
 				: unverifiedSLD;
 		if (shorterStr.length < MIN_ALLOWABLE_DOMAIN_LENGTH) {
-			return shorterStr === longerStr
-				? this.updateDomainConfidence(domainConfidence, PERFECT_OVERLAP)
-				: domainConfidence;
+			return shorterStr === longerStr ? MAX_SCORE : 0;
 		}
 
-		const overlapPercentage = this.findOverlapPercentage(shorterStr, longerStr);
-
-		if (overlapPercentage === PERFECT_OVERLAP)
-			return this.updateDomainConfidence(domainConfidence, 100);
-		else if (
-			overlapPercentage >=
-			this.domainConfidenceScorerConfig.substringMatchPassThreshold
-		)
-			return this.updateDomainConfidence(
-				domainConfidence,
-				SUBSTRING_MATCH_CONFIDENCE_INCREASE,
-			);
-		else return domainConfidence;
+		return this.findLongestCommonSubstringPercentage(shorterStr, longerStr);
 	}
 
-	private findOverlapPercentage(shorterStr: string, longerStr: string): number {
+	private findLongestCommonSubstringPercentage(
+		shorterStr: string,
+		longerStr: string,
+	): number {
 		const cache: Record<string, number> = {};
 		let maxOverlap = 0;
 
@@ -227,6 +248,6 @@ export class DomainConfidenceScorer {
 		const parsedDomain = getFullDomain(url);
 		if (!parsedDomain) return "";
 
-		return parsedDomain;
+		return parsedDomain.replace(/^www\./i, "");
 	}
 }

@@ -8,7 +8,7 @@ import { SMTPVerificationResult, SMTPVerifier } from "../../verification";
 import { EmailPattern, generateEmailLocalPartMap } from "../emailPatterns";
 import { logger } from "../../infrastructure";
 import {
-	DomainAndPatternAggregation,
+	AggregatedResults,
 	InferredEmailConfidenceScorer,
 } from "../../email-inference";
 import { Logger } from "pino";
@@ -51,7 +51,7 @@ export class SMTPPatternFinder implements PatternFinderStrategy {
 		try {
 			const acceptedCandidate = await this.processNonCatchAllDomains(
 				{
-					patternFreq: domainSearchResults.patternFreq,
+					patternMaps: domainSearchResults.patternMaps,
 					domainResults: domainSearchResults.domainResults,
 				},
 				inferenceReq,
@@ -80,11 +80,11 @@ export class SMTPPatternFinder implements PatternFinderStrategy {
 	}
 
 	private async processNonCatchAllDomains(
-		rankedDomainAndPatternAggregation: DomainAndPatternAggregation,
+		rankedDomainAndPatternAggregation: AggregatedResults,
 		inferenceReq: EmailInferenceRequest,
 		childLogger: Logger,
 	): Promise<SuccessfulEmailInferenceResults | undefined> {
-		const { domainResults: rankedDomains, patternFreq } =
+		const { domainResults: rankedDomains, patternMaps } =
 			rankedDomainAndPatternAggregation;
 
 		for (const domainResult of rankedDomains) {
@@ -102,7 +102,7 @@ export class SMTPPatternFinder implements PatternFinderStrategy {
 							catchAll: domainResult.catchAll,
 							domainConfidence: domainResult.domainConfidence,
 						},
-						patternFreq,
+						patternMaps.get(domainResult.domain)!,
 					);
 				if (rescoredCandidate.success) return rescoredCandidate;
 				continue;
@@ -126,7 +126,7 @@ export class SMTPPatternFinder implements PatternFinderStrategy {
 			const scoredCandidate =
 				this.inferredEmailConfidenceScorer.scoreSingleCandidate(
 					firstAcceptedCandidate,
-					patternFreq,
+					patternMaps.get(domainResult.domain)!,
 				);
 			if (scoredCandidate.success) return scoredCandidate;
 		}

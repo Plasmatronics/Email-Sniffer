@@ -1,23 +1,37 @@
 # Inferred email confidence score
 
-`InferredEmailConfidenceScorer` creates a candidate score on a scale of 0 to 100 by combining three things: domain, SMTP, and pattern evidence. A candidate passes when its score is >= to the configured `passingScore`.
+[`InferredEmailConfidenceScorer`](./InferredEmailConfidenceScorer.ts) combines domain, SMTP, and pattern evidence into a candidate score from 0 to 100. A candidate passes when its rounded score is greater than or equal to `passingScore`.
 
 ## Default configuration
 
-| Setting        | Default value |
-| :------------- | ------------: |
-| Domain weight  |         `38%` |
-| SMTP weight    |         `55%` |
-| Pattern weight |          `7%` |
-| Passing score  |          `70` |
+Defaults are defined in [`src/config/config.ts`](../../config/config.ts).
 
-Weights may be supplied as fractions that total `1` or percentages that total `100`. The scorer normalizes percentages to fractions. It rejects amounts that do not total to 1 or 100.
+| Setting        | Config key              | Default value |
+| :------------- | :---------------------- | ------------: |
+| Domain weight  | `weights.domainWeight`  |    `38` (38%) |
+| SMTP weight    | `weights.smtpWeight`    |    `55` (55%) |
+| Pattern weight | `weights.patternWeight` |      `7` (7%) |
+| Passing score  | `passingScore`          |          `70` |
+
+Weights must be finite, nonnegative numbers totaling exactly `1` or `100`. Percentages are normalized to fractions. The constructor clamps the passing score to `0..100`.
+
+The domain exponent (`2`), pattern exponent (`1.2`), and sample-size adjustment (`0.65`) are constants in the scorer, not configuration settings.
+
+## Application inputs
+
+`scoreSingleCandidate(candidate, topPatterns)` receives the candidate's email, known pattern, domain confidence, catch-all status, and SMTP verification result, plus a map of observed pattern counts.
+
+The website and web-search collectors return unscored email evidence. `DomainAndPatternAggregator` groups domain observations and counts known patterns only when the email has a valid domain and `patternEligible` is true. The pattern map spans the supplied evidence; it is not restricted to the candidate's domain.
+
+`DomainConfidenceScorer` calculates domain confidence from aggregated observations and MX availability. Its separate defaults are source weight `26`, frequency weight `36`, substring weight `20`, MX weight `18`, and passing score `70`. The candidate scorer consumes the resulting numeric confidence; it does not recalculate these components or inspect the domain verification result.
+
+`SMTPPatternFinder` submits accepted candidates from domains classified as `not-catch-all`. `WebPatternFinder` uses the most frequent observed pattern and the first ranked domain whose catch-all status is not `not-catch-all`, then passes its SMTP verification result to this scorer. When new web evidence is collected, it merges observations, enriches missing MX records, and rescores domains first.
 
 ## Scoring flow
 
 ```mermaid
 flowchart TD
-    A[Email inference candidate] --> B[Calculate domain contribution]
+    A[Email inference candidate and pattern counts] --> B[Calculate domain contribution]
     A --> C[Calculate SMTP contribution]
     A --> D[Calculate pattern contribution]
     B --> E[Multiply by domain weight]
@@ -33,21 +47,25 @@ flowchart TD
     K -->|No| M[Return failure reason]
 ```
 
-The calculation is:
-
 ```text
-finalScore = ceil(
+finalScore = clampScore(ceil(
   domainContribution * domainWeight
   + smtpContribution * smtpWeight
   + patternContribution * patternWeight
-)
+))
 ```
+
+A successful result contains `success: true`, `confidence`, `pattern`, `inferredEmail`, and `catchAll`. A `conflicting` catch-all status is returned as `unknown`. A failing result contains `success: false` and the reason `Inference failed to meet the passing score of <passingScore>`.
 
 ## 1. Domain evidence
 
-The raw domain confidence is first clamped to `0..100`, normalized to `0..1`, and raised to a polynomial. The score is applied onto a polynomial spectrum.
+The candidate's domain confidence is clamped to `0..100`, normalized, and squared:
 
-Raising to a polynomial makes high-confidence domain evidence disproportionately stronger and discounts uncertain domain matches as can be seen through the chart below.
+```text
+domainContribution = 100 * (clampScore(domainConfidence) / 100) ** 2
+```
+
+Squaring discounts uncertain domain matches before applying the domain weight.
 
 ```mermaid
 xychart-beta
@@ -56,8 +74,6 @@ xychart-beta
     y-axis "Contribution" 0 --> 100
     line [0, 4, 16, 36, 64, 100]
 ```
-
-Examples (to power of 2):
 
 | Raw domain confidence | Domain contribution |
 | --------------------: | ------------------: |
@@ -68,55 +84,60 @@ Examples (to power of 2):
 
 ## 2. SMTP and catch-all evidence
 
-SMTP evidence is calculated through adding discrete amounts:
+Only an SMTP status of `rejected` returns zero. Every other status (`accepted`, `retryable`, `error`, or `unknown`) receives a contribution based on catch-all status:
 
-| Evidence                                               | SMTP contribution |
-| ------------------------------------------------------ | ----------------: |
-| SMTP status is not `accepted`                          |                 0 |
-| `accepted` and catch-all is `catch-all`                |                50 |
-| `accepted` and catch-all is `unknown` or `conflicting` |                65 |
-| `accepted` and catch-all is `not-catch-all`            |               100 |
+| SMTP status             | Catch-all status           | SMTP contribution |
+| :---------------------- | :------------------------- | ----------------: |
+| `rejected`              | Any                        |                 0 |
+| Any non-rejected status | `catch-all`                |                50 |
+| Any non-rejected status | `unknown` or `conflicting` |                65 |
+| Any non-rejected status | `not-catch-all`            |               100 |
 
 ```mermaid
 xychart-beta
-    title "SMTP contribution by verification result"
-    x-axis "Catch-all status after accepted SMTP" ["not-catch-all", "unknown", "conflicting", "catch-all", "rejected"]
+    title "SMTP contribution for non-rejected results"
+    x-axis "Catch-all status" ["not-catch-all", "unknown", "conflicting", "catch-all"]
     y-axis "Contribution" 0 --> 100
-    bar [100, 65, 65, 50, 0]
+    bar [100, 65, 65, 50]
 ```
+
+The scorer has no separate SMTP acceptance gate. With the default weights, rejected SMTP cannot pass because domain and pattern evidence together contribute at most 45 points.
 
 ## 3. Email-pattern evidence
 
-Pattern evidence measures how dominant the candidate's pattern is among the observed patterns, while applying a small-sample adjustment.
+Pattern evidence combines the candidate pattern's share of observations with a sample-size adjustment:
 
-If the pattern map is empty, or the candidate's pattern is absent, the contribution is `0`.
+```text
+N = sum of all pattern counts
+n = count for the candidate's pattern (0 if absent)
+proportion = n / N
+dominance = proportion ** 1.2
+evidenceStrength = N / (N + 0.65)
+patternContribution = 100 * clampScore(dominance * evidenceStrength)
+```
 
-Similar to domain scoring, this score is also applied onto a polynomial spectrum. We reward dominant patterns disproportionately more and than lesser-seen patterns. We also add a sample-size adjustment to punish very small samples; 3/4 should be granted less weight than 6/8.
+If `N <= 0`, the contribution is `0`. An absent candidate pattern also contributes `0`. For nonnegative observation counts, `dominance * evidenceStrength` lies between `0` and `1`.
+
+The exponent discounts less dominant patterns. The sample-size adjustment gives `6/8` more weight than `3/4`, despite their equal proportions.
 
 ```mermaid
 xychart-beta
-    title "Pattern contribution for a dominant candidate pattern"
+    title "Pattern contribution in the large-sample limit"
     x-axis "Candidate share of observed patterns" [0, 0.2, 0.4, 0.6, 0.8, 1]
     y-axis "Contribution" 0 --> 100
-    line [0, 14, 33, 57, 80, 100]
+    line [0, 14.50, 33.30, 54.17, 76.51, 100]
 ```
 
-The graph above shows the large-sample shape. With only a few observations, `evidenceStrength` lowers these values further.
+Finite samples reduce these limiting values. One observation of the candidate's pattern gives a contribution of approximately `60.61`; one matching observation out of two gives approximately `32.85`.
 
 ## Default-weight examples
 
-With the default weights, an accepted SMTP result and a fully confident domain contribute as follows:
+All rows below assume domain confidence `100`. Domain, SMTP, and pattern columns show weighted contributions. Final scores use the full-precision contributions before rounding up.
 
-```mermaid
-pie title Maximum weighted contribution by source
-    "SMTP (55 points)" : 55
-    "Domain (38 points)" : 38
-    "Pattern (7 points)" : 7
-```
-
-| Scenario                                              | Domain | SMTP | Pattern | Final score | Result                |
-| ----------------------------------------------------- | -----: | ---: | ------: | ----------: | --------------------- |
-| Accepted, not catch-all, full domain                  |     38 |   55 |       0 |          93 | Passes                |
-| Accepted, catch-all, full domain, 1 observed pattern  |     38 | 27.5 |    ~4.2 |          70 | Passes                |
-| Accepted, catch-all, full domain, 50/50 pattern split |     38 | 27.5 |    ~2.3 |          68 | Fails at threshold 70 |
-| Non-accepted SMTP, full domain, full pattern          |     38 |    0 |       7 |          45 | Fails                 |
+| Scenario                                             | Domain |  SMTP | Pattern | Final score | Result |
+| :--------------------------------------------------- | -----: | ----: | ------: | ----------: | :----- |
+| Accepted, not catch-all, no pattern evidence         |     38 |    55 |       0 |          93 | Pass   |
+| Accepted, catch-all, candidate pattern 1/1           |     38 |  27.5 | ~4.2424 |          70 | Pass   |
+| Accepted, catch-all, candidate pattern 1/2           |     38 |  27.5 | ~2.2996 |          68 | Fail   |
+| Unknown SMTP, unknown catch-all, no pattern evidence |     38 | 35.75 |       0 |          74 | Pass   |
+| Rejected SMTP, candidate pattern 1/1                 |     38 |     0 | ~4.2424 |          43 | Fail   |

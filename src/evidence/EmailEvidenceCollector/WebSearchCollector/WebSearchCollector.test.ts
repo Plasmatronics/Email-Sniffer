@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { EmailPattern, type PatternInference } from "../../../patterns";
-import {
-	DomainConfidenceScorer,
-	VerificationResult,
-} from "../../../domain/DomainConfidenceScorer";
 import { DocumentClamper } from "../../../processing/DocumentClamper";
 import { EmailExtractor } from "../../../processing/EmailExtractor";
 import { EmailPatternInferrer } from "../../../patterns/EmailPatternInferrer";
@@ -23,6 +19,7 @@ import {
 import type { WebSearchResult } from "../../../types";
 import { WebSearchCollector } from "./WebSearchCollector";
 import { logger } from "../../../infrastructure";
+import { VerificationResult, type DomainResult } from "../../../domain";
 import {
 	webSearcherQueryAddons,
 	slidingWindowPatternInferenceStrategyConfig,
@@ -55,45 +52,40 @@ function createCollector(numPagesToSearch = 1) {
 		]),
 		{ fetch: vi.fn() } as WebsiteFetcher,
 	);
-	const domainConfidenceScorer = new DomainConfidenceScorer();
 
 	const fetchResults = vi.spyOn(webSearcher, "fetchResults");
 	const crawl = vi.spyOn(websiteCrawler, "crawl");
-	const validateDomain = vi.spyOn(domainConfidenceScorer, "validateDomain");
 
 	return {
 		collector: new WebSearchCollector(
 			{
 				webSearcher,
 				websiteCrawler,
-				domainConfidenceScorer,
 			},
 			{ numPagesToSearch },
 		),
 
 		fetchResults,
 		crawl,
-		validateDomain,
 	};
 }
 
-function passingInference(email = "alice@example.com"): PatternInference[] {
+function inferredEmails(email = "alice@example.com"): PatternInference[] {
 	return [{ email, pattern: EmailPattern.FirstName, patternEligible: true }];
 }
 
-function passValidation(domain: string) {
+function domainResult(
+	domain = "example.com",
+	domainConfidence = 90,
+): DomainResult {
 	return {
-		domainConfidence: 100,
 		domain,
+		domainConfidence,
+		source: COMPANY_URL,
+		count: 1,
+		mxRecords: [],
+		catchAll: "unknown",
 		verificationResult: VerificationResult.Pass,
-	};
-}
-
-function failValidation(domain: string) {
-	return {
-		domainConfidence: 0,
-		domain,
-		verificationResult: VerificationResult.Fail,
 	};
 }
 
@@ -102,24 +94,21 @@ describe("WebSearchCollector", () => {
 		vi.restoreAllMocks();
 	});
 
-	test("collects passing evidence from each search result", async () => {
-		const { collector, fetchResults, crawl, validateDomain } =
-			createCollector();
+	test("collects unscored evidence from a search result", async () => {
+		const { collector, fetchResults, crawl } = createCollector();
 		fetchResults.mockResolvedValue([searchResult]);
-		crawl.mockResolvedValue({ [SEARCH_URL]: passingInference() });
-		validateDomain.mockReturnValue(passValidation("example.com"));
+		crawl.mockResolvedValue({ [SEARCH_URL]: inferredEmails() });
 
 		await expect(
 			collector.collect({
 				companyUrl: COMPANY_URL,
-				topChoiceDomain: "example.com",
+				rankedDomains: [domainResult()],
 			}),
 		).resolves.toEqual([
 			{
 				email: "alice@example.com",
 				pattern: EmailPattern.FirstName,
 				source: SEARCH_URL,
-				domainConfidence: 100,
 				patternEligible: true,
 			},
 		]);
@@ -129,16 +118,10 @@ describe("WebSearchCollector", () => {
 			maxPages: 1,
 			...DEFAULT_WEBSITE_FETCHER_CONFIG,
 		});
-		expect(validateDomain).toHaveBeenCalledWith(
-			SEARCH_URL,
-			"example.com",
-			"example.com",
-		);
 	});
 
 	test("passes multiple pages to search and collects evidence from all results", async () => {
-		const { collector, fetchResults, crawl, validateDomain } =
-			createCollector(3);
+		const { collector, fetchResults, crawl } = createCollector(3);
 		const secondSearchResult = {
 			...searchResult,
 			link: SECOND_SEARCH_URL,
@@ -146,30 +129,27 @@ describe("WebSearchCollector", () => {
 		};
 		fetchResults.mockResolvedValue([searchResult, secondSearchResult]);
 		crawl
-			.mockResolvedValueOnce({ [SEARCH_URL]: passingInference() })
+			.mockResolvedValueOnce({ [SEARCH_URL]: inferredEmails() })
 			.mockResolvedValueOnce({
-				[SECOND_SEARCH_URL]: passingInference("bob@example.com"),
+				[SECOND_SEARCH_URL]: inferredEmails("bob@example.com"),
 			});
-		validateDomain.mockReturnValue(passValidation("example.com"));
 
 		await expect(
 			collector.collect({
 				companyUrl: COMPANY_URL,
-				topChoiceDomain: "example.com",
+				rankedDomains: [domainResult()],
 			}),
 		).resolves.toEqual([
 			{
 				email: "alice@example.com",
 				pattern: EmailPattern.FirstName,
 				source: SEARCH_URL,
-				domainConfidence: 100,
 				patternEligible: true,
 			},
 			{
 				email: "bob@example.com",
 				pattern: EmailPattern.FirstName,
 				source: SECOND_SEARCH_URL,
-				domainConfidence: 100,
 				patternEligible: true,
 			},
 		]);
@@ -177,7 +157,7 @@ describe("WebSearchCollector", () => {
 		expect(fetchResults).toHaveBeenCalledWith('"@example.com"', 3);
 	});
 
-	test.each(["example.com", "example.io", "example.co.uk"])(
+	test.each(["example.com", "example.io", "example.co.uk", "mail.example.com"])(
 		"preserves the valid domain suffix in the search query: %s",
 		async (topChoiceDomain) => {
 			const { collector, fetchResults } = createCollector();
@@ -185,7 +165,7 @@ describe("WebSearchCollector", () => {
 
 			await collector.collect({
 				companyUrl: COMPANY_URL,
-				topChoiceDomain,
+				rankedDomains: [domainResult(topChoiceDomain)],
 			});
 
 			expect(fetchResults).toHaveBeenCalledWith(`"@${topChoiceDomain}"`, 1);
@@ -197,20 +177,20 @@ describe("WebSearchCollector", () => {
 		fetchResults.mockResolvedValue([]);
 
 		await expect(
-			collector.collect({ companyUrl: COMPANY_URL }),
+			collector.collect({ companyUrl: COMPANY_URL, rankedDomains: [] }),
 		).resolves.toEqual([]);
 
 		expect(crawl).not.toHaveBeenCalled();
 	});
 
-	test("returns no results and reports when both input domains are malformed", async () => {
+	test("returns no results and reports when the company URL is malformed", async () => {
 		const { collector, fetchResults } = createCollector();
 		const warn = vi.spyOn(logger, "warn").mockImplementation(() => logger);
 
 		await expect(
 			collector.collect({
 				companyUrl: "not a company url",
-				topChoiceDomain: "not a domain",
+				rankedDomains: [],
 			}),
 		).resolves.toEqual([]);
 
@@ -221,44 +201,104 @@ describe("WebSearchCollector", () => {
 		expect(fetchResults).not.toHaveBeenCalled();
 	});
 
-	test("reports a malformed top-choice domain and falls back to the company domain", async () => {
+	test("searches the company domain when the ranked shortlist is empty", async () => {
 		const { collector, fetchResults } = createCollector();
-		const warn = vi.spyOn(logger, "warn").mockImplementation(() => logger);
 		fetchResults.mockResolvedValue([]);
 
 		await expect(
 			collector.collect({
 				companyUrl: COMPANY_URL,
-				topChoiceDomain: "not a domain",
+				rankedDomains: [],
 			}),
 		).resolves.toEqual([]);
 
-		expect(warn).toHaveBeenCalled();
 		expect(fetchResults).toHaveBeenCalledWith('"example.com"', 1);
 	});
 
+	test("searches the first ranked domain without changing the supplied order", async () => {
+		const { collector, fetchResults } = createCollector();
+		fetchResults.mockResolvedValue([]);
+		const domains = [
+			domainResult("MAIL.OTHER.COM", 95),
+			domainResult("example.com", 70),
+		];
+		await collector.collect({
+			companyUrl: COMPANY_URL,
+			rankedDomains: domains,
+		});
+		expect(fetchResults).toHaveBeenCalledWith('"@mail.other.com"', 1);
+		expect(domains.map(({ domain }) => domain)).toEqual([
+			"MAIL.OTHER.COM",
+			"example.com",
+		]);
+	});
+
+	test("retains emails from every shortlisted domain and excludes non-exact matches", async () => {
+		const { collector, fetchResults, crawl } = createCollector();
+		fetchResults.mockResolvedValue([searchResult]);
+		const kept = [
+			...inferredEmails("alice@EXAMPLE.COM"),
+			...inferredEmails("bob@mail.other.com"),
+			{
+				email: "contact@example.com",
+				pattern: EmailPattern.Unknown,
+				patternEligible: false,
+			},
+		];
+		crawl.mockResolvedValue({
+			[SEARCH_URL]: [
+				...kept,
+				...inferredEmails("carol@external.com"),
+				...inferredEmails("carol@sub.example.com"),
+				...inferredEmails("carol@notexample.com"),
+				...inferredEmails("carol@other.com"),
+				...inferredEmails("invalid-email"),
+			],
+		});
+		await expect(
+			collector.collect({
+				companyUrl: COMPANY_URL,
+				rankedDomains: [
+					domainResult("example.com", 95),
+					domainResult("MAIL.OTHER.COM", 80),
+				],
+			}),
+		).resolves.toEqual(kept.map((item) => ({ ...item, source: SEARCH_URL })));
+	});
+
+	test("returns no evidence when no extracted email matches the shortlist", async () => {
+		const { collector, fetchResults, crawl } = createCollector();
+		fetchResults.mockResolvedValue([searchResult]);
+		crawl.mockResolvedValue({
+			[SEARCH_URL]: inferredEmails("alice@external.com"),
+		});
+		await expect(
+			collector.collect({
+				companyUrl: COMPANY_URL,
+				rankedDomains: [domainResult()],
+			}),
+		).resolves.toEqual([]);
+	});
+
 	test("keeps successful evidence when another result fails", async () => {
-		const { collector, fetchResults, crawl, validateDomain } =
-			createCollector();
+		const { collector, fetchResults, crawl } = createCollector();
 		const failedUrl = "https://example.com/broken.pdf";
 		fetchResults.mockResolvedValue([
 			searchResult,
 			{ ...searchResult, link: failedUrl, position: 2 },
 		]);
 		crawl
-			.mockResolvedValueOnce({ [SEARCH_URL]: passingInference() })
+			.mockResolvedValueOnce({ [SEARCH_URL]: inferredEmails() })
 			.mockRejectedValueOnce(new Error("crawl failed"));
-		validateDomain.mockReturnValue(passValidation("example.com"));
 		const warn = vi.spyOn(logger, "warn").mockImplementation(() => logger);
 
 		await expect(
-			collector.collect({ companyUrl: COMPANY_URL }),
+			collector.collect({ companyUrl: COMPANY_URL, rankedDomains: [] }),
 		).resolves.toEqual([
 			{
 				email: "alice@example.com",
 				pattern: EmailPattern.FirstName,
 				source: SEARCH_URL,
-				domainConfidence: 100,
 				patternEligible: true,
 			},
 		]);
@@ -269,9 +309,8 @@ describe("WebSearchCollector", () => {
 		);
 	});
 
-	test("continues after a non-passing email and collects later passing emails", async () => {
-		const { collector, fetchResults, crawl, validateDomain } =
-			createCollector();
+	test("retains external-domain evidence alongside company-domain emails when the shortlist is empty", async () => {
+		const { collector, fetchResults, crawl } = createCollector();
 		const inferredResults: PatternInference[] = [
 			{
 				email: "invalid@external.com",
@@ -286,20 +325,20 @@ describe("WebSearchCollector", () => {
 		];
 		fetchResults.mockResolvedValue([searchResult]);
 		crawl.mockResolvedValue({ [SEARCH_URL]: inferredResults });
-		validateDomain.mockImplementation((_source, domain) =>
-			domain === "example.com"
-				? passValidation(domain)
-				: failValidation(domain),
-		);
 
 		await expect(
-			collector.collect({ companyUrl: COMPANY_URL }),
+			collector.collect({ companyUrl: COMPANY_URL, rankedDomains: [] }),
 		).resolves.toEqual([
+			{
+				email: "invalid@external.com",
+				pattern: EmailPattern.Unknown,
+				source: SEARCH_URL,
+				patternEligible: true,
+			},
 			{
 				email: "alice@example.com",
 				pattern: EmailPattern.FirstName,
 				source: SEARCH_URL,
-				domainConfidence: 100,
 				patternEligible: true,
 			},
 		]);

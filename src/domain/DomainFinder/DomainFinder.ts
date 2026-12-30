@@ -49,6 +49,7 @@ export class DomainFinder {
 		childLogger.info("Beginning domain search");
 
 		try {
+			const domainToMxMap: Record<string, string[]> = {};
 			const companyWebsiteEmailEvidence: EmailEvidence[] = [];
 
 			try {
@@ -64,6 +65,7 @@ export class DomainFinder {
 					childLogger,
 					startTime,
 					companyUrl,
+					domainToMxMap,
 				);
 			} catch (err: unknown) {
 				childLogger.warn(
@@ -86,6 +88,7 @@ export class DomainFinder {
 				childLogger,
 				startTime,
 				companyUrl,
+				domainToMxMap,
 			);
 		} catch (err: unknown) {
 			throw new Error(`Failed to find domain information`, {
@@ -100,6 +103,7 @@ export class DomainFinder {
 		childLogger: Logger,
 		startTime: number,
 		companyUrl: string,
+		domainToMxMap: Record<string, string[]>,
 	): Promise<DomainSearchResults> {
 		try {
 			const { patternMaps, domainObservations } =
@@ -107,13 +111,13 @@ export class DomainFinder {
 					evidence,
 					companyUrl,
 				);
-			const totalDomainsSeen = this.getTotalDomainsSeen(domainObservations);
-
 			const preScoreDomainResults = await this.enrichDomainsWithMx(
 				domainObservations,
+				domainToMxMap,
 				childLogger,
 			);
 
+			const totalDomainsSeen = this.getTotalDomainsSeen(domainObservations);
 			let containsPassableDomain = false;
 			const domainResults: DomainResult[] = preScoreDomainResults.map(
 				(domainInfo) => {
@@ -188,6 +192,7 @@ export class DomainFinder {
 
 	private async enrichDomainsWithMx(
 		domainObservations: Map<string, AggregatedDomainObservations>,
+		domainToMxMap: Record<string, string[]>,
 		childLogger: Logger,
 	): Promise<Omit<DomainResult, "domainConfidence" | "verificationResult">[]> {
 		const startTime = Date.now();
@@ -200,8 +205,17 @@ export class DomainFinder {
 						Omit<DomainResult, "domainConfidence" | "verificationResult">
 					> => {
 						try {
+							if (domain in domainToMxMap) {
+								return {
+									...observation,
+									mxRecords: domainToMxMap[domain],
+									catchAll: "unknown",
+								};
+							}
+
 							const mxRecords =
 								await this.mxRecordRetriever.findMXRecords(domain);
+							domainToMxMap[domain] = mxRecords;
 
 							return {
 								...observation,
@@ -214,6 +228,7 @@ export class DomainFinder {
 								"Failed to enrich domain with MX records",
 							);
 
+							domainToMxMap[domain] = [];
 							return { ...observation, catchAll: "unknown", mxRecords: [] };
 						}
 					},

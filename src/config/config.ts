@@ -5,7 +5,7 @@ import type {
 	CompanyWebsiteCollectionConfig,
 	WebSearchCollectionConfig,
 } from "../evidence/EmailEvidenceCollector";
-import { PatternFinderConfig } from "../patterns";
+import { SMTPPatternFinderConfig } from "../patterns";
 import type { SlidingWindowPatternInferenceStrategyConfig } from "../patterns/EmailPatternInferrer/patternInferenceStrategy/SlidingWindowPatternInferenceStrategy";
 
 export const slidingWindowPatternInferenceStrategyConfig: SlidingWindowPatternInferenceStrategyConfig =
@@ -50,17 +50,18 @@ export const domainConfidenceScorerConfig: DomainConfidenceScorerConfig = {
 export const domainFinderConfig: DomainFinderConfig = {
 	numDomainsToReturn: 1,
 };
-export const patternFinderConfig: PatternFinderConfig = {
+
+export const smtpPatternFinderConfig: SMTPPatternFinderConfig = {
 	catchAllEmailLocalPart: "emailSnifferCatchAllTestingLocal",
 };
-
 export const webSearcherConfig: WebSearchCollectionConfig = {
 	numPagesToSearch: 2,
 };
 
 export type Configurables = {
 	domainFinderConfig: DomainFinderConfig;
-	patternFinderConfig: PatternFinderConfig;
+	smtpPatternFinderConfig: SMTPPatternFinderConfig;
+
 	inferredEmailConfidenceScorerConfig: InferredEmailConfidenceScorerConfig;
 	domainConfidenceScorerConfig: DomainConfidenceScorerConfig;
 	companyWebsiteCollectionConfig: CompanyWebsiteCollectionConfig;

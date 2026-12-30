@@ -1,6 +1,7 @@
 import {
 	EmailInferenceCandidate,
 	EmailInferenceResults,
+	SuccessfulEmailInferenceResults,
 } from "../../application/EmailGenerator";
 import { logger } from "../../infrastructure";
 import { KnownEmailPattern } from "../../patterns";
@@ -65,17 +66,27 @@ export class InferredEmailConfidenceScorer {
 			),
 		);
 
+		const successfulCandidate: SuccessfulEmailInferenceResults = {
+			catchAll:
+				candidate.catchAll === "conflicting" ? "unknown" : candidate.catchAll,
+			confidence: score,
+			success: true,
+			pattern: candidate.pattern,
+			inferredEmail: candidate.email,
+		};
 		let inferenceResult: EmailInferenceResults;
+
 		if (score >= this.config.passingScore) {
-			inferenceResult = {
-				catchAll:
-					candidate.catchAll === "conflicting" ? "unknown" : candidate.catchAll,
-				confidence: score,
-				success: true,
-				pattern: candidate.pattern,
-				inferredEmail: candidate.email,
-			};
+			inferenceResult = successfulCandidate;
 		} else {
+			childLogger.debug(
+				{
+					...successfulCandidate,
+					success: false,
+				},
+				"Candidate failed to recieve a strong enough score to return a successful email inference",
+			);
+
 			inferenceResult = {
 				success: false,
 				reason: `Inference failed to meet the passing score of ${this.config.passingScore}`,

@@ -250,7 +250,13 @@ describe("WebPatternFinder", () => {
 			request(),
 		);
 		expect(score).toHaveBeenCalledWith(
-			expect.anything(),
+			{
+				email: "alice.smith@example.com",
+				pattern: EmailPattern.FirstNameDotLastName,
+				smtpVerificationResult: ACCEPTED,
+				catchAll: "unknown",
+				domainConfidence: 90,
+			},
 			new Map([[EmailPattern.FirstNameDotLastName, 5]]),
 		);
 	});

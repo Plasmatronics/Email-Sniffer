@@ -5,7 +5,7 @@ import {
 	domainFinderConfig,
 	inferredEmailConfidenceScorerConfig,
 	ocrPdfExtractionStrategyConfig,
-	patternFinderConfig,
+	smtpPatternFinderConfig,
 	slidingWindowPatternInferenceStrategyConfig,
 	webSearcherConfig,
 	webSearcherQueryAddons,
@@ -67,23 +67,26 @@ const smokeTestEnabled = Boolean(
 
 describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 	let websiteFetcher: PlaywrightWebsiteFetcher;
+	let ocrClient: TesseractOCRClient;
 
 	beforeAll(async () => {
 		websiteFetcher = await PlaywrightWebsiteFetcher.createFetcher({});
+		ocrClient = await TesseractOCRClient.create({
+			workerCap: 2,
+			cachePath: tesseractCachePath!,
+		});
 	});
 
 	afterAll(async () => {
 		if (websiteFetcher) await websiteFetcher.close();
+		if (ocrClient) await ocrClient.shutdownScheduler();
 	});
 
 	test("EmailGenerator Integration Test", async () => {
 		const linkExtractor = new LinkExtractor();
 		const ocrPdfExtractionStrategy = new OCRExtractionStrategy(
 			ocrPdfExtractionStrategyConfig,
-			await TesseractOCRClient.create({
-				workerCap: 2,
-				cachePath: tesseractCachePath!,
-			}),
+			ocrClient,
 			linkExtractor,
 		);
 		const textPdfExtractionStrategy = new TextExtractionStrategy(linkExtractor);
@@ -144,7 +147,7 @@ describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 			new SMTPPatternFinder(
 				smtpVerifier,
 				inferredEmailConfidenceScorer,
-				patternFinderConfig,
+				smtpPatternFinderConfig,
 			),
 			new WebPatternFinder(
 				webSearchEmailEvidenceCollector,

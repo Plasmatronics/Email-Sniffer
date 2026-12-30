@@ -420,4 +420,37 @@ describe("DomainFinder", () => {
 			cause: searchError,
 		});
 	});
+
+	test("domain doesnt refetch mxRecords in serp fallback if website search fails", async () => {
+		const {
+			finder,
+			companyWebsiteCollector,
+			aggregator,
+			mxRecordRetriever,
+			domainConfidenceScorer,
+			webSearchCollector,
+		} = createFinder();
+		vi.mocked(companyWebsiteCollector.collect).mockResolvedValue([
+			createEvidence(COMPANY_URL + "/contact"),
+		]);
+		vi.mocked(aggregator.aggregateEvidence).mockReturnValue(
+			aggregation([observation("example.com", 1)]),
+		);
+
+		vi.mocked(mxRecordRetriever.findMXRecords).mockResolvedValueOnce([
+			"example.mx.com",
+		]);
+		vi.mocked(domainConfidenceScorer.scoreDomain).mockReturnValueOnce({
+			domain: "example.com",
+			domainConfidence: 40,
+			verificationResult: VerificationResult.Fail,
+		});
+
+		vi.mocked(webSearchCollector.collect).mockResolvedValue([
+			createEvidence(COMPANY_URL + "/contact"),
+		]);
+
+		await finder.findDomains(COMPANY_URL);
+		expect(mxRecordRetriever.findMXRecords).toHaveBeenCalledOnce();
+	});
 });

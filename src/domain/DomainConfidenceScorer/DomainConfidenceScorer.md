@@ -1,6 +1,6 @@
 # Domain confidence score
 
-`DomainConfidenceScorer` combines source-page evidence, domain frequency, and company-name similarity into a score from 0 to 100. It returns `Pass` when the score is greater than or equal to `passingScore`, and `Fail` otherwise
+`DomainConfidenceScorer` combines source-page evidence, domain frequency, mx record existence, and company-name similarity into a score from 0 to 100. It returns `Pass` when the score is greater than or equal to `passingScore`, and `Fail` otherwise
 
 ## Configuration
 
@@ -11,6 +11,7 @@ The constructor requires configuration; this service does not supply default wei
 | `sourceWeight`    | Share of the score assigned to the source page         |
 | `frequencyWeight` | Share assigned to domain frequency                     |
 | `substringWeight` | Share assigned to company-name similarity              |
+| `mxWeight`        | Share assigned to mx record proof of domain existence  |
 | `passingScore`    | Minimum overall score needed to pass; clamped to 0–100 |
 
 Weights must be finite and nonnegative. They may be fractions totaling exactly `1` or percentages totaling exactly `100`; percentages are normalized to fractions. Other totals are rejected.
@@ -41,11 +42,12 @@ domainConfidence =
   sourceScore * sourceWeight
   + frequencyScore * frequencyWeight
   + substringScore * substringWeight
+  + mxScore * mxWeight
 ```
 
-The final sum is neither rounded nor explicitly clamped. Each component is on a 0–100 scale for valid inputs, and the normalized weights total 1.
+The final score is rounded up on a 0–100 scale for valid inputs, and the normalized weights total 1.
 
-Each call recomputes the score from its inputs. It does not accept a previous confidence score or accumulate bonuses, so repeated calls with identical inputs produce the same score. The caller supplies encounter counts; the scorer does not collect or deduplicate observations.
+Each call recomputes the score from its inputs. Repeated calls with identical inputs produce the same score. The caller supplies encounter counts; the scorer does not collect or deduplicate observations.
 
 ## 1. Source-page evidence
 
@@ -133,26 +135,29 @@ An exact name match maximizes this component; it does not bypass the weighted ca
 The application default configuration is:
 
 ```text
-sourceWeight = 34%
-frequencyWeight = 41%
-substringWeight = 25%
+sourceWeight = 26%
+frequencyWeight = 36%
+substringWeight = 20%
+mxWeight = 18%
 passingScore = 70
 ```
 
 ```mermaid
 pie title Illustrative maximum weighted contributions
-    "Source (34 points)" : 34
-    "Frequency (41 points)" : 41
-    "Substring (25 points)" : 25
+    "Source (26 points)" : 26
+    "Frequency (36 points)" : 36
+    "Substring (20 points)" : 20
+	"Mx (18 points)" : 18
 ```
 
-For candidate `wonder.com`, company `https://wonderlabs.com`, source `https://wonderlabs.com/contact`, and 30 of 40 encounters:
+For candidate `wonder.com`, company `https://wonderlabs.com`, source `https://wonderlabs.com/contact`, mxRecords intact, and 30 of 40 encounters:
 
 | Component                           | Raw score | Weight | Weighted points |
 | :---------------------------------- | --------: | -----: | --------------: |
-| Source                              |       100 |    34% |           34.00 |
-| Frequency                           |   94.8867 |    41% |         38.9035 |
-| Substring (`wonder` / `wonderlabs`) |        60 |    25% |           15.00 |
-| **Total**                           |           |        |     **87.9035** |
+| Source                              |       100 |    26% |           26.00 |
+| Frequency                           |   94.8867 |    36% |           34.16 |
+| Substring (`wonder` / `wonderlabs`) |        60 |    20% |           12.00 |
+| Mx                                  |       100 |    18% |           18.00 |
+| **Total**                           |           |        |          **90** |
 
-The domain passes the default threshold of 70. Moving the same observation to an unrelated source host removes the 34 source points, giving about 53.9035 and a failure. With maximum source and frequency scores and a substring score of 25, the default weights produce 81.25. Displayed values are rounded for readability; the scorer uses the unrounded sum.
+The domain passes the default threshold of 70 with a score of 90. Moving the same observation to an unrelated source host removes the 26 source points, giving about 64 and a failure.

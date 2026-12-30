@@ -1,7 +1,6 @@
 # Email Sniffer
 
 Email Sniffer is a TypeScript service that infers a person's work email address from their name and company website.
-It currently combines website and PDF evidence, common email-pattern inference, domain and MX-record checks, and SMTP verification before returning the highest-confidence candidate.
 
 In the very near future, this tool will be hosted and you will be able to create a free account to use it with up to 25 searches daily.
 Anything above this will constitute enterprise scale and will require a paid plan.

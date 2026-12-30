@@ -1,5 +1,4 @@
-import { afterEach } from "node:test";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi, afterEach } from "vitest";
 import {
 	companyWebsiteCollectionConfig,
 	domainConfidenceScorerConfig,

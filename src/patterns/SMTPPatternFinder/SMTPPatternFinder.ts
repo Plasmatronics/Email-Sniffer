@@ -10,6 +10,7 @@ import { logger } from "../../infrastructure";
 import {
 	AggregatedResults,
 	InferredEmailConfidenceScorer,
+	InferredEmailConfidenceScorerConfig,
 } from "../../email-inference";
 import { Logger } from "pino";
 import { DomainResult, DomainSearchResults } from "../../domain";
@@ -17,6 +18,7 @@ import { PatternFinderStrategy } from "../patternSearchStrategy.types";
 
 export interface SMTPPatternFinderConfig {
 	catchAllEmailLocalPart: string;
+	emailScoringConfig: InferredEmailConfidenceScorerConfig;
 }
 
 export class SMTPPatternFinder implements PatternFinderStrategy {
@@ -103,6 +105,7 @@ export class SMTPPatternFinder implements PatternFinderStrategy {
 							domainConfidence: domainResult.domainConfidence,
 						},
 						patternMaps.get(domainResult.domain)!,
+						this.config.emailScoringConfig,
 					);
 				if (rescoredCandidate.success) return rescoredCandidate;
 				continue;
@@ -127,6 +130,7 @@ export class SMTPPatternFinder implements PatternFinderStrategy {
 				this.inferredEmailConfidenceScorer.scoreSingleCandidate(
 					firstAcceptedCandidate,
 					patternMaps.get(domainResult.domain)!,
+					this.config.emailScoringConfig,
 				);
 			if (scoredCandidate.success) return scoredCandidate;
 		}

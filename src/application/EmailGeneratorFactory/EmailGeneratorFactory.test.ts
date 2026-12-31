@@ -85,8 +85,8 @@ describe("EmailGeneratorFactory", () => {
 				passingScore: inferredEmailConfidenceScorerConfig.passingScore,
 				weights: {
 					domainWeight: 0.38,
-					smtpWeight: 0.55,
-					patternWeight: 0.07,
+					smtpWeight: 0.24,
+					patternWeight: 0.38,
 				},
 			},
 		);
@@ -102,6 +102,14 @@ describe("EmailGeneratorFactory", () => {
 			domainFinderConfig: { numDomainsToReturn: 3 },
 			smtpPatternFinderConfig: {
 				catchAllEmailLocalPart: "override-catch-all",
+				emailScoringConfig: {
+					passingScore: 80,
+					weights: {
+						domainWeight: 31,
+						smtpWeight: 60,
+						patternWeight: 9,
+					},
+				},
 			},
 			inferredEmailConfidenceScorerConfig: {
 				passingScore: 82,
@@ -187,6 +195,17 @@ describe("EmailGeneratorFactory", () => {
 					domainWeight: 0.3,
 					smtpWeight: 0.6,
 					patternWeight: 0.1,
+				},
+			},
+		);
+		expect(generator).toHaveProperty(
+			"patternFinder.smtpPatternFinder.config.emailScoringConfig",
+			{
+				passingScore: 80,
+				weights: {
+					domainWeight: 31,
+					smtpWeight: 60,
+					patternWeight: 9,
 				},
 			},
 		);

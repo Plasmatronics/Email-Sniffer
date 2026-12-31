@@ -13,6 +13,7 @@ import type {
 import { EmailPattern } from "../emailPatterns";
 import type { SMTPVerificationResult, SMTPVerifier } from "../../verification";
 import { SMTPPatternFinder } from "./SMTPPatternFinder";
+import { smtpInferredEmailConfidenceScorerConfig } from "../../config";
 
 const MX_RECORDS = ["mx.example.com"];
 const ACCEPTED: SMTPVerificationResult = {
@@ -101,6 +102,7 @@ function createFinder(
 	return {
 		finder: new SMTPPatternFinder(smtpVerifier, scorer, {
 			catchAllEmailLocalPart: "catch-all-test",
+			emailScoringConfig: smtpInferredEmailConfidenceScorerConfig,
 		}),
 		verify: verifyMock,
 		score,
@@ -119,6 +121,7 @@ describe("SMTPPatternFinder", () => {
 		expect(score).toHaveBeenCalledExactlyOnceWith(
 			expect.objectContaining({ email: "alice.smith@example.com" }),
 			new Map(),
+			smtpInferredEmailConfidenceScorerConfig,
 		);
 	});
 
@@ -150,10 +153,12 @@ describe("SMTPPatternFinder", () => {
 			[
 				expect.objectContaining({ email: "alice.smith@example.com" }),
 				firstPatterns,
+				smtpInferredEmailConfidenceScorerConfig,
 			],
 			[
 				expect.objectContaining({ email: "alice.smith@other.example" }),
 				secondPatterns,
+				smtpInferredEmailConfidenceScorerConfig,
 			],
 		]);
 	});

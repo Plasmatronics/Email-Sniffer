@@ -1,9 +1,9 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { DEFAULT_WEBSITE_FETCHER_CONFIG } from "../index";
 import { PlaywrightWebsiteFetcher } from "./PlaywrightWebsiteFetcher";
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import { websiteFetcherConfig } from "../../../config";
 
 async function createPdfFixture(): Promise<Buffer> {
 	const pdf = await PDFDocument.create();
@@ -65,7 +65,7 @@ describe("PlaywrightWebsiteFetcher integration", () => {
 
 	test("fetches rendered HTML and content type from a local HTTP server", async () => {
 		const result = await fetcher.fetch(`${baseUrl}/page`, {
-			...DEFAULT_WEBSITE_FETCHER_CONFIG,
+			...websiteFetcherConfig,
 			timeout: 5_000,
 		});
 
@@ -75,7 +75,7 @@ describe("PlaywrightWebsiteFetcher integration", () => {
 
 	test("fetches raw PDF bytes and content type from a local HTTP server", async () => {
 		const result = await fetcher.fetch(`${baseUrl}/report.pdf`, {
-			...DEFAULT_WEBSITE_FETCHER_CONFIG,
+			...websiteFetcherConfig,
 			timeout: 5_000,
 		});
 
@@ -85,7 +85,7 @@ describe("PlaywrightWebsiteFetcher integration", () => {
 
 	test("reports a local HTTP error", async () => {
 		await expect(
-			fetcher.fetch(`${baseUrl}/missing`, DEFAULT_WEBSITE_FETCHER_CONFIG),
+			fetcher.fetch(`${baseUrl}/missing`, websiteFetcherConfig),
 		).rejects.toThrow(`HTTP 404 for ${baseUrl}/missing`);
 	});
 });

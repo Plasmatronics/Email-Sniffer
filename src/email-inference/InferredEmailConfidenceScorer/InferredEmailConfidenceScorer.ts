@@ -39,24 +39,29 @@ export class InferredEmailConfidenceScorer {
 	scoreSingleCandidate(
 		candidate: EmailInferenceCandidate,
 		topPatterns: Map<KnownEmailPattern, number>,
+		config = this.config,
 	): EmailInferenceResults {
 		const startTime = Date.now();
 		const childLogger = logger.child({
 			serviceName: this.serviceName,
 		});
 		childLogger.info("Scoring Inferred Email Candidate");
+		const { passingScore, weights } = config;
+		const normalizedPassingScore = clampScore(passingScore);
+		const { domainWeight, smtpWeight, patternWeight } =
+			normalizeWeights(weights);
 
 		const domainContribution =
 			this.calculateDomainContribution(candidate.domainConfidence) *
-			this.config.weights.domainWeight;
+			domainWeight;
 		const calculateSMTPContribution =
 			this.calculateSMTPContribution(
 				candidate.catchAll,
 				candidate.smtpVerificationResult,
-			) * this.config.weights.smtpWeight;
+			) * smtpWeight;
 		const patternFreqContribution =
 			this.calculatePatternContribution(candidate.pattern, topPatterns) *
-			this.config.weights.patternWeight;
+			patternWeight;
 
 		const score = clampScore(
 			Math.ceil(
@@ -76,7 +81,7 @@ export class InferredEmailConfidenceScorer {
 		};
 		let inferenceResult: EmailInferenceResults;
 
-		if (score >= this.config.passingScore) {
+		if (score >= normalizedPassingScore) {
 			inferenceResult = successfulCandidate;
 		} else {
 			childLogger.debug(
@@ -89,7 +94,7 @@ export class InferredEmailConfidenceScorer {
 
 			inferenceResult = {
 				success: false,
-				reason: `Inference failed to meet the passing score of ${this.config.passingScore}`,
+				reason: `Inference failed to meet the passing score of ${normalizedPassingScore}`,
 			};
 		}
 

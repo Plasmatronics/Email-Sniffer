@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { resolve } from "node:path";
 import {
 	CompromisePeopleFinder,
-	DEFAULT_WEBSITE_FETCHER_CONFIG,
 	DictionaryLookup,
 	DocumentClamper,
 	EmailExtractor,
@@ -29,6 +28,7 @@ import {
 	slidingWindowPatternInferenceStrategyConfig,
 	webSearcherConfig,
 	webSearcherQueryAddons,
+	websiteFetcherConfig,
 } from "../../src/config";
 import { extractDomain, extractLocalPart } from "../../src/utils";
 import {
@@ -133,7 +133,7 @@ describe("numFindableEmails benchmark", () => {
 			for (const { link } of deduplicateLinks(searchResults)) {
 				const crawlResults = await crawler.crawl(link, {
 					maxPages: 1,
-					...DEFAULT_WEBSITE_FETCHER_CONFIG,
+					...websiteFetcherConfig,
 				});
 				for (const [source, inferences] of Object.entries(crawlResults)) {
 					for (const { email, pattern } of inferences) {

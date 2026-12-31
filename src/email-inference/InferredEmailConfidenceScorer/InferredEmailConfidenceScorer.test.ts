@@ -4,7 +4,10 @@ import type {
 	SuccessfulEmailInferenceResults,
 } from "../../application/EmailGenerator";
 import { InferredEmailConfidenceScorer } from "./InferredEmailConfidenceScorer";
-import { inferredEmailConfidenceScorerConfig } from "../../config";
+import {
+	inferredEmailConfidenceScorerConfig,
+	smtpInferredEmailConfidenceScorerConfig,
+} from "../../config";
 import { EmailPattern, KnownEmailPattern } from "../../patterns";
 
 function createCandidate(
@@ -30,10 +33,12 @@ function scoreWith(
 	topPatterns: Map<KnownEmailPattern, number> = new Map([
 		[EmailPattern.FirstNameDotLastName, 1],
 	]),
+	callConfig?: typeof inferredEmailConfidenceScorerConfig,
 ) {
 	return new InferredEmailConfidenceScorer(config).scoreSingleCandidate(
 		candidate,
 		topPatterns,
+		callConfig,
 	);
 }
 
@@ -232,7 +237,7 @@ describe("InferredEmailConfidenceScorer", () => {
 		).toBeGreaterThanOrEqual(inferredEmailConfidenceScorerConfig.passingScore);
 	});
 
-	test("non catch all auto passes with >=90 score", () => {
+	test("uses the SMTP profile for a non-catch-all accepted candidate", () => {
 		const result = scoreWith(
 			inferredEmailConfidenceScorerConfig,
 			{
@@ -247,6 +252,7 @@ describe("InferredEmailConfidenceScorer", () => {
 				},
 			},
 			new Map(),
+			smtpInferredEmailConfidenceScorerConfig,
 		);
 
 		expect(result).toHaveProperty("success", true);
@@ -303,7 +309,7 @@ describe("InferredEmailConfidenceScorer", () => {
 	});
 
 	test("catch all, 1/2 dominance fails", () => {
-		const result = scoreWith(
+		const smtpCatchAllRes = scoreWith(
 			inferredEmailConfidenceScorerConfig,
 			{
 				catchAll: "catch-all",
@@ -323,7 +329,26 @@ describe("InferredEmailConfidenceScorer", () => {
 			]),
 		);
 
-		expect(result).toHaveProperty("success", false);
+		const smtpUnknownRes = scoreWith(
+			inferredEmailConfidenceScorerConfig,
+			{
+				catchAll: "unknown",
+				domainConfidence: 100,
+				email: "alice.smith@example.com",
+				pattern: EmailPattern.FirstNameDotLastName,
+				smtpVerificationResult: {
+					status: "unknown",
+					message: "error attempting smtp",
+				},
+			},
+			new Map([
+				[EmailPattern.FirstNameDotLastName, 1],
+				[EmailPattern.FirstInitialLastName, 1],
+			]),
+		);
+
+		expect(smtpCatchAllRes).toHaveProperty("success", false);
+		expect(smtpUnknownRes).toHaveProperty("success", false);
 	});
 
 	test("accepts a score equal to the passing threshold", () => {

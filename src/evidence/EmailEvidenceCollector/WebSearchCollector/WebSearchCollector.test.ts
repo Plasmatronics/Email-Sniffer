@@ -7,10 +7,7 @@ import { SlidingWindowPatternInferenceStrategy } from "../../../patterns/EmailPa
 import { TextChunker } from "../../../processing/TextChunker";
 import { WebSearcher } from "../../../search/WebSearcher";
 import { WebsiteEmailCrawler } from "../../../crawling/WebsiteEmailCrawler";
-import {
-	DEFAULT_WEBSITE_FETCHER_CONFIG,
-	type WebsiteFetcher,
-} from "../../../crawling/WebsiteFetcher";
+import { type WebsiteFetcher } from "../../../crawling/WebsiteFetcher";
 import type { WebSearchClient } from "../../../integrations";
 import {
 	DictionaryLookup,
@@ -23,6 +20,7 @@ import { VerificationResult, type DomainResult } from "../../../domain";
 import {
 	webSearcherQueryAddons,
 	slidingWindowPatternInferenceStrategyConfig,
+	websiteFetcherConfig,
 } from "../../../config";
 
 const COMPANY_URL = "https://example.com";
@@ -116,7 +114,7 @@ describe("WebSearchCollector", () => {
 		expect(fetchResults).toHaveBeenCalledWith('"@example.com"', 1);
 		expect(crawl).toHaveBeenCalledWith(SEARCH_URL, {
 			maxPages: 1,
-			...DEFAULT_WEBSITE_FETCHER_CONFIG,
+			...websiteFetcherConfig,
 		});
 	});
 

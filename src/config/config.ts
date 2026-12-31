@@ -1,4 +1,4 @@
-import { OCRExtractionConfig } from "../crawling";
+import { OCRExtractionConfig, WebsiteFetcherConfig } from "../crawling";
 import { DomainConfidenceScorerConfig, DomainFinderConfig } from "../domain";
 import type { InferredEmailConfidenceScorerConfig } from "../email-inference/InferredEmailConfidenceScorer";
 import type {
@@ -31,9 +31,18 @@ export const inferredEmailConfidenceScorerConfig: InferredEmailConfidenceScorerC
 	{
 		passingScore: 70,
 		weights: {
-			smtpWeight: 55,
+			smtpWeight: 24,
 			domainWeight: 38,
-			patternWeight: 7,
+			patternWeight: 38,
+		},
+	};
+export const smtpInferredEmailConfidenceScorerConfig: InferredEmailConfidenceScorerConfig =
+	{
+		passingScore: 70,
+		weights: {
+			smtpWeight: 55,
+			domainWeight: 41,
+			patternWeight: 4,
 		},
 	};
 
@@ -53,15 +62,22 @@ export const domainFinderConfig: DomainFinderConfig = {
 
 export const smtpPatternFinderConfig: SMTPPatternFinderConfig = {
 	catchAllEmailLocalPart: "emailSnifferCatchAllTestingLocal",
+	emailScoringConfig: smtpInferredEmailConfidenceScorerConfig,
 };
 export const webSearcherConfig: WebSearchCollectionConfig = {
 	numPagesToSearch: 2,
 };
 
+export const MAX_CONTENT_LENGTH = 25_000_000;
+
+export const websiteFetcherConfig: WebsiteFetcherConfig = {
+	maxContentLength: MAX_CONTENT_LENGTH,
+	timeout: 15_000,
+};
+
 export type Configurables = {
 	domainFinderConfig: DomainFinderConfig;
 	smtpPatternFinderConfig: SMTPPatternFinderConfig;
-
 	inferredEmailConfidenceScorerConfig: InferredEmailConfidenceScorerConfig;
 	domainConfidenceScorerConfig: DomainConfidenceScorerConfig;
 	companyWebsiteCollectionConfig: CompanyWebsiteCollectionConfig;

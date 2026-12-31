@@ -8,10 +8,7 @@ import type {
 } from "../fetchingStrategies/FetchingStrategy";
 
 const launch = vi.spyOn(chromium, "launch");
-
-vi.mock("puppeteer-extra-plugin-stealth", () => ({
-	default: vi.fn(() => ({ name: "stealth" })),
-}));
+vi.spyOn(chromium, "use").mockReturnValue(chromium);
 
 const config = {
 	maxContentLength: 1_000,
@@ -26,6 +23,7 @@ async function createFetcher(
 	} = {},
 ) {
 	const page = {
+		isClosed: vi.fn().mockReturnValue(false),
 		goto: vi.fn().mockResolvedValue(
 			overrides.response !== undefined
 				? overrides.response
@@ -55,13 +53,13 @@ async function createFetcher(
 				},
 	);
 	const context = {
+		newPage: vi.fn().mockResolvedValue(page),
 		request: {
 			get: requestGet,
 		},
 		close: vi.fn().mockResolvedValue(undefined),
 	} as unknown as BrowserContext;
 	const browser = {
-		newPage: vi.fn().mockResolvedValue(page),
 		newContext: vi.fn().mockResolvedValue(context),
 		close: vi.fn().mockResolvedValue(undefined),
 	} as unknown as Browser;
@@ -82,7 +80,7 @@ async function createFetcher(
 
 describe("PlaywrightWebsiteFetcher", () => {
 	test("fetches page content and response content type", async () => {
-		const { fetcher, browser, page, requestGet } = await createFetcher();
+		const { fetcher, context, page, requestGet } = await createFetcher();
 
 		await expect(fetcher.fetch("https://example.com", config)).resolves.toEqual(
 			{
@@ -90,7 +88,7 @@ describe("PlaywrightWebsiteFetcher", () => {
 				contentType: "text/html; charset=utf-8",
 			},
 		);
-		expect(browser.newPage).toHaveBeenCalledOnce();
+		expect(context.newPage).toHaveBeenCalledOnce();
 		expect(requestGet).not.toHaveBeenCalled();
 		expect(launch).toHaveBeenCalled();
 		expect(page.goto).toHaveBeenCalledWith("https://example.com", {
@@ -101,7 +99,7 @@ describe("PlaywrightWebsiteFetcher", () => {
 
 	test("fetches raw response bytes for non-HTML content", async () => {
 		const pdf = Buffer.from("%PDF-1.7");
-		const { fetcher, browser, page, requestGet } = await createFetcher({
+		const { fetcher, context, page, requestGet } = await createFetcher({
 			response: {
 				ok: () => true,
 				status: () => 200,
@@ -117,7 +115,7 @@ describe("PlaywrightWebsiteFetcher", () => {
 			contentType: "application/pdf",
 		});
 		expect(page.content).not.toHaveBeenCalled();
-		expect(browser.newPage).not.toHaveBeenCalled();
+		expect(context.newPage).not.toHaveBeenCalled();
 		expect(requestGet).toHaveBeenCalledOnce();
 	});
 
@@ -199,11 +197,27 @@ describe("PlaywrightWebsiteFetcher", () => {
 		expect(page.close).toHaveBeenCalledOnce();
 	});
 
-	test("closes the browser", async () => {
-		const { fetcher, browser } = await createFetcher();
+	test("closes the context and browser", async () => {
+		const { fetcher, context, browser } = await createFetcher();
 
 		await fetcher.close();
 
+		expect(context.close).toHaveBeenCalledOnce();
+		expect(browser.close).toHaveBeenCalledOnce();
+	});
+
+	test("closes the browser when closing the context fails", async () => {
+		const { fetcher, context, browser } = await createFetcher();
+		vi.mocked(context.close).mockRejectedValueOnce(
+			new Error("context close failed"),
+		);
+		vi.mocked(browser.close).mockRejectedValueOnce(
+			new Error("browser close failed"),
+		);
+
+		await expect(fetcher.close()).resolves.toBeUndefined();
+
+		expect(context.close).toHaveBeenCalledOnce();
 		expect(browser.close).toHaveBeenCalledOnce();
 	});
 });

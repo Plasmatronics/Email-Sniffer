@@ -1,4 +1,4 @@
-import { Browser, Page, Response } from "playwright";
+import { BrowserContext, Page, Response } from "playwright";
 import { FetchResult, WebsiteFetcherConfig } from "../../websiteFetcher.types";
 import {
 	FetchStrategy,
@@ -8,7 +8,7 @@ import {
 import { getResponseDocumentType } from "../../../../utils";
 
 export class BrowserFetchStrategy extends FetchStrategy<Response> {
-	constructor(private readonly browser: Browser) {
+	constructor(private readonly context: BrowserContext) {
 		super();
 	}
 
@@ -21,9 +21,11 @@ export class BrowserFetchStrategy extends FetchStrategy<Response> {
 		config: WebsiteFetcherConfig,
 	): Promise<FetchResult | undefined> {
 		let page: Page | undefined = undefined;
+		let fetchResult: FetchResult | undefined;
+		const errors: unknown[] = [];
 
 		try {
-			page = await this.browser.newPage();
+			page = await this.context.newPage();
 			const response = await page.goto(url, {
 				waitUntil: "domcontentloaded",
 				timeout: config.timeout,
@@ -50,16 +52,43 @@ export class BrowserFetchStrategy extends FetchStrategy<Response> {
 				throw new Error("Content exceeds maximum length");
 			}
 
-			return {
+			fetchResult = {
 				data: buffer,
 				contentType:
 					documentType === "pdf"
 						? "application/pdf"
 						: (contentType ?? "text/html"),
 			};
+		} catch (err: unknown) {
+			errors.push(err);
 		} finally {
-			if (page) await page.close();
+			if (page && !page.isClosed()) {
+				try {
+					await page.close();
+				} catch (err: unknown) {
+					errors.push(
+						new Error(
+							`An error occurred whilst closing the page: ${
+								err instanceof Error
+									? err.message
+									: "An unknown error occurred."
+							}`,
+							{ cause: err },
+						),
+					);
+				}
+			}
 		}
+
+		if (errors.length === 1) throw errors[0];
+		if (errors.length > 1) {
+			throw new AggregateError(
+				errors,
+				`Failed to fetch ${url} and/or close page`,
+			);
+		}
+
+		return fetchResult;
 	}
 
 	private async getRenderedHtml(page: Page): Promise<Buffer> {

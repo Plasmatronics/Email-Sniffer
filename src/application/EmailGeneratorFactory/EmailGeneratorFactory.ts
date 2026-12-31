@@ -107,7 +107,7 @@ export class EmailGeneratorFactory {
 			},
 			configurables.webSearcherConfig ?? webSearcherConfig,
 		);
-		const domainResultAndPatternAggregator = new DomainAndPatternAggregator();
+		const domainAndPatternAggregator = new DomainAndPatternAggregator();
 		const smtpVerifier = new SMTPVerifier(this.fromEmail, this.elhoHostName);
 		const inferredEmailConfidenceScorer = new InferredEmailConfidenceScorer(
 			configurables.inferredEmailConfidenceScorerConfig ??
@@ -115,7 +115,7 @@ export class EmailGeneratorFactory {
 		);
 		const domainFinder = new DomainFinder(
 			companyWebsiteEmailEvidenceCollector,
-			domainResultAndPatternAggregator,
+			domainAndPatternAggregator,
 			webSearchEmailEvidenceCollector,
 			mxRecordRetriever,
 			domainConfidenceScorer,
@@ -129,7 +129,7 @@ export class EmailGeneratorFactory {
 			),
 			new WebPatternFinder(
 				webSearchEmailEvidenceCollector,
-				domainResultAndPatternAggregator,
+				domainAndPatternAggregator,
 				smtpVerifier,
 				inferredEmailConfidenceScorer,
 			),

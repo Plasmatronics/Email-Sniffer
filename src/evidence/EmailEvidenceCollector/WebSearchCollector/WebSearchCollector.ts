@@ -6,8 +6,8 @@ import {
 	EmailEvidenceCollector,
 	EmailEvidence,
 } from "../EmailEvidenceCollector";
-import { DEFAULT_WEBSITE_FETCHER_CONFIG } from "../../../crawling";
 import { logger } from "../../../infrastructure";
+import { websiteFetcherConfig } from "../../../config";
 
 export interface WebSearchCollectionInput {
 	companyUrl: string;
@@ -69,7 +69,7 @@ export class WebSearchCollector extends EmailEvidenceCollector<
 					res.link,
 					{
 						maxPages: 1,
-						...DEFAULT_WEBSITE_FETCHER_CONFIG,
+						...websiteFetcherConfig,
 					},
 				);
 

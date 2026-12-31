@@ -1,4 +1,7 @@
-import { slidingWindowPatternInferenceStrategyConfig } from "../../config";
+import {
+	slidingWindowPatternInferenceStrategyConfig,
+	websiteFetcherConfig,
+} from "../../config";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { DocumentClamper } from "../../processing/DocumentClamper";
 import { EmailExtractor } from "../../processing/EmailExtractor";
@@ -7,7 +10,6 @@ import { EmailPatternInferrer } from "../../patterns/EmailPatternInferrer";
 import { SlidingWindowPatternInferenceStrategy } from "../../patterns/EmailPatternInferrer/patternInferenceStrategy";
 import type { ParserStrategy } from "../parsers";
 import {
-	DEFAULT_WEBSITE_FETCHER_CONFIG,
 	type FetchResult,
 	type WebsiteFetcher,
 	type WebsiteFetcherConfig,
@@ -30,7 +32,7 @@ function crawlConfig(
 	overrides: Partial<WebsiteFetcherConfig> = {},
 ): WebsiteEmailCrawlerConfig {
 	return {
-		...DEFAULT_WEBSITE_FETCHER_CONFIG,
+		...websiteFetcherConfig,
 		maxPages,
 		...overrides,
 	};

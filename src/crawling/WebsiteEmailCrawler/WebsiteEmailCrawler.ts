@@ -7,11 +7,11 @@ import { PatternInference } from "../../patterns";
 import { EmailPatternInferrer } from "../../patterns/EmailPatternInferrer";
 import {
 	FetchResult,
-	MAX_CONTENT_LENGTH,
 	WebsiteFetcher,
 	WebsiteFetcherConfig,
 } from "../WebsiteFetcher";
 import { logger } from "../../infrastructure";
+import { MAX_CONTENT_LENGTH } from "../../config";
 
 export const MAX_ALLOWED_PAGE_ATTEMPTS = 20;
 const MAX_ALLOWED_PAGES = 10;

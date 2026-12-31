@@ -1,7 +1,7 @@
 import { describe, test } from "vitest";
 import { PlaywrightWebsiteFetcher } from "./PlaywrightWebsiteFetcher";
-import { DEFAULT_WEBSITE_FETCHER_CONFIG } from "../index";
 import { logger } from "../../../infrastructure";
+import { websiteFetcherConfig } from "../../../config";
 
 const url = process.env.SMOKE_TEST_URL ?? "";
 if (!url) logger.warn("Tests skipped because SMOKE_TEST_URL is not provided.");
@@ -13,7 +13,7 @@ describe.skipIf(!url)("PlaywrightWebsiteFetcher smoke tests", () => {
 		try {
 			try {
 				const result = await fetcher.fetch(url, {
-					...DEFAULT_WEBSITE_FETCHER_CONFIG,
+					...websiteFetcherConfig,
 					timeout: 15000,
 				});
 

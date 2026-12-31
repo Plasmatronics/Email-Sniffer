@@ -10,8 +10,10 @@ import { TextChunker } from "../../processing/TextChunker";
 import { HTMLParserStrategy } from "../parsers";
 import { WebsiteEmailCrawler } from "./WebsiteEmailCrawler";
 import { DocumentClamper } from "../../processing/DocumentClamper";
-import { DEFAULT_WEBSITE_FETCHER_CONFIG } from "../WebsiteFetcher";
-import { slidingWindowPatternInferenceStrategyConfig } from "../../config";
+import {
+	slidingWindowPatternInferenceStrategyConfig,
+	websiteFetcherConfig,
+} from "../../config";
 import { CompromisePeopleFinder, DictionaryLookup } from "../../integrations";
 
 describe("WebsiteEmailCrawler integration", () => {
@@ -79,7 +81,7 @@ describe("WebsiteEmailCrawler integration", () => {
 
 		const res = await crawler.crawl(`${baseUrl}/`, {
 			maxPages: 2,
-			...DEFAULT_WEBSITE_FETCHER_CONFIG,
+			...websiteFetcherConfig,
 		});
 
 		expect(res).toEqual({

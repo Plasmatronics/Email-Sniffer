@@ -1,4 +1,4 @@
-import { OCRExtractionConfig } from "../crawling";
+import { OCRExtractionConfig, WebsiteFetcherConfig } from "../crawling";
 import { DomainConfidenceScorerConfig, DomainFinderConfig } from "../domain";
 import type { InferredEmailConfidenceScorerConfig } from "../email-inference/InferredEmailConfidenceScorer";
 import type {
@@ -66,6 +66,13 @@ export const smtpPatternFinderConfig: SMTPPatternFinderConfig = {
 };
 export const webSearcherConfig: WebSearchCollectionConfig = {
 	numPagesToSearch: 2,
+};
+
+export const MAX_CONTENT_LENGTH = 25_000_000;
+
+export const websiteFetcherConfig: WebsiteFetcherConfig = {
+	maxContentLength: MAX_CONTENT_LENGTH,
+	timeout: 15_000,
 };
 
 export type Configurables = {

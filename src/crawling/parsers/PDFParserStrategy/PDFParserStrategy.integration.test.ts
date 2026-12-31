@@ -1,14 +1,15 @@
 import { describe, expect, test, vi } from "vitest";
-import {
-	DEFAULT_WEBSITE_FETCHER_CONFIG,
-	PlaywrightWebsiteFetcher,
-} from "../../WebsiteFetcher";
+import { PlaywrightWebsiteFetcher } from "../../WebsiteFetcher";
 import { TesseractOCRClient } from "../../../integrations";
 import { LinkExtractor } from "../../../processing";
 import { OCRExtractionStrategy } from "./extractionStrategies/OCRExtractionStrategy";
 import { TextExtractionStrategy } from "./extractionStrategies/TextExtractionStrategy";
 import { PDFParserStrategy } from "./PDFParserStrategy";
-import { loadEnv, ocrPdfExtractionStrategyConfig } from "../../../config";
+import {
+	loadEnv,
+	ocrPdfExtractionStrategyConfig,
+	websiteFetcherConfig,
+} from "../../../config";
 
 const { pdfParserSmokeTestLiveUrl } = loadEnv();
 
@@ -85,7 +86,7 @@ describe("PDFParserStrategy integration", () => {
 				);
 				const strategy = new PDFParserStrategy(textStrategy, ocrStrategy);
 				const fetched = await fetcher.fetch(pdfParserSmokeTestLiveUrl!, {
-					...DEFAULT_WEBSITE_FETCHER_CONFIG,
+					...websiteFetcherConfig,
 					timeout: 15_000,
 				});
 				const result = await strategy.parse(fetched.data);

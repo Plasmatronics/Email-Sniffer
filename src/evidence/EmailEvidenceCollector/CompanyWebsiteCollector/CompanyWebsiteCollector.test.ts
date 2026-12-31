@@ -1,4 +1,7 @@
-import { slidingWindowPatternInferenceStrategyConfig } from "../../../config";
+import {
+	slidingWindowPatternInferenceStrategyConfig,
+	websiteFetcherConfig,
+} from "../../../config";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { EmailPattern, type PatternInference } from "../../../patterns";
 import { DocumentClamper } from "../../../processing/DocumentClamper";
@@ -7,10 +10,7 @@ import { EmailPatternInferrer } from "../../../patterns/EmailPatternInferrer";
 import { SlidingWindowPatternInferenceStrategy } from "../../../patterns/EmailPatternInferrer/patternInferenceStrategy";
 import { TextChunker } from "../../../processing/TextChunker";
 import { WebsiteEmailCrawler } from "../../../crawling/WebsiteEmailCrawler";
-import {
-	DEFAULT_WEBSITE_FETCHER_CONFIG,
-	type WebsiteFetcher,
-} from "../../../crawling/WebsiteFetcher";
+import { type WebsiteFetcher } from "../../../crawling/WebsiteFetcher";
 import { CompanyWebsiteCollector } from "./CompanyWebsiteCollector";
 import { logger } from "../../../infrastructure";
 import {
@@ -87,7 +87,7 @@ describe("CompanyWebsiteCollector", () => {
 
 		expect(crawl).toHaveBeenCalledWith(COMPANY_URL, {
 			maxPages: 3,
-			...DEFAULT_WEBSITE_FETCHER_CONFIG,
+			...websiteFetcherConfig,
 		});
 	});
 

@@ -40,7 +40,7 @@ export class PlaywrightWebsiteFetcher implements WebsiteFetcher {
 				context,
 				fetchingStrategies ?? [
 					new HTTPFetchStrategy(context),
-					new BrowserFetchStrategy(browser),
+					new BrowserFetchStrategy(context),
 				],
 			);
 		} catch (err: unknown) {
@@ -63,22 +63,22 @@ export class PlaywrightWebsiteFetcher implements WebsiteFetcher {
 			let result: FetchResult | undefined;
 			for (const strategy of fetchStrategies) {
 				try {
-						const response = await strategy.fetch(url, config);
-						if (response) {
-							result = response;
-							break;
-						}
-					} catch (err: unknown) {
-						errors.push(
-							err instanceof Error
-								? err
-								: new Error("An unknown error has occurred."),
-						);
-
-						if (err instanceof HttpResponseError && err.isClientError) {
-							break;
-						}
+					const response = await strategy.fetch(url, config);
+					if (response) {
+						result = response;
+						break;
 					}
+				} catch (err: unknown) {
+					errors.push(
+						err instanceof Error
+							? err
+							: new Error("An unknown error has occurred."),
+					);
+
+					if (err instanceof HttpResponseError && err.isClientError) {
+						break;
+					}
+				}
 			}
 
 			if (result) {
@@ -128,7 +128,17 @@ export class PlaywrightWebsiteFetcher implements WebsiteFetcher {
 	}
 
 	async close(): Promise<void> {
-		await this.context.close();
-		await this.browser.close();
+		const childLogger = logger.child({ serviceName: this.serviceName });
+		try {
+			await this.context.close();
+		} catch (err: unknown) {
+			childLogger.warn({ err }, "Failed to close browser context cleanly");
+		}
+
+		try {
+			await this.browser.close();
+		} catch (err: unknown) {
+			childLogger.warn({ err }, "Failed to close browser cleanly");
+		}
 	}
 }

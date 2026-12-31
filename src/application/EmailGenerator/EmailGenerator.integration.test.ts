@@ -19,7 +19,6 @@ const smokeTestEnabled = Boolean(
 	smokeTestLastName &&
 	tesseractCachePath,
 );
-
 describe.skipIf(!smokeTestEnabled)("EmailGenerator smoke test", () => {
 	let websiteFetcher: PlaywrightWebsiteFetcher;
 	let ocrClient: TesseractOCRClient;

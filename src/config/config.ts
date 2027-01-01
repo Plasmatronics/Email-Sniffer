@@ -82,7 +82,7 @@ export const MAX_CONTENT_LENGTH = 25_000_000;
 
 export const websiteFetcherConfig: WebsiteFetcherConfig = {
 	maxContentLength: MAX_CONTENT_LENGTH,
-	timeout: 15_000,
+	timeout: 20_000,
 };
 
 export type Configurables = {

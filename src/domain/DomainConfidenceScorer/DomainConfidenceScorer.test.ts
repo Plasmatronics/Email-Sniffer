@@ -1,10 +1,17 @@
-import { describe, expect, test } from "vitest";
-import { domainConfidenceScorerConfig } from "../../config";
+import { describe, expect, test, vi } from "vitest";
+import {
+	domainConfidenceScorerConfig,
+	substringSimilarityScorerConfig,
+} from "../../config";
 import {
 	DomainScorerWeights,
 	VerificationResult,
 } from "./DomainConfidenceScorer.types";
 import { DomainConfidenceScorer } from "./DomainConfidenceScorer";
+import {
+	SubstringSimilarityScorer,
+	type SubstringSimilarityScorerConfig,
+} from "../SubstringSimilarityScorer";
 
 const COMPANY_URL = "https://www.wonderlabs.com";
 const SOURCE_WEIGHTS = {
@@ -35,6 +42,7 @@ interface ScorerOptions {
 	weights?: DomainScorerWeights;
 	mxRecordsExist?: boolean;
 	passingScore?: number;
+	substringSimilarityScorer?: SubstringSimilarityScorer;
 }
 
 function scoreDomain({
@@ -46,8 +54,14 @@ function scoreDomain({
 	mxRecordsExist = false,
 	weights = domainConfidenceScorerConfig.weights,
 	passingScore = domainConfidenceScorerConfig.passingScore,
+	substringSimilarityScorer = new SubstringSimilarityScorer(
+		substringSimilarityScorerConfig,
+	),
 }: ScorerOptions = {}) {
-	return new DomainConfidenceScorer({ weights, passingScore }).scoreDomain(
+	return new DomainConfidenceScorer(substringSimilarityScorer, {
+		weights,
+		passingScore,
+	}).scoreDomain(
 		source,
 		domain,
 		companyUrl,
@@ -58,39 +72,27 @@ function scoreDomain({
 }
 
 describe("DomainConfidenceScorer", () => {
-	test.each([
-		["wonderlabs.com", COMPANY_URL, 100],
-		["x.co", "https://x.co", 100],
-		["xy.com", "https://xyz.com", 0],
-		["wonderlabs.co.uk", "https://wonderlabs.co.uk", 100],
-		["wonder.com", COMPANY_URL, 60],
-		["wonderlabs.com", "https://wonder.com", 60],
-		["xyz.com", COMPANY_URL, 0],
-		["1199funds.org", "www.1199seiubenefits.org", 25],
-	])(
-		"scores substring overlap for %s against %s",
-		(domain, companyUrl, expected) => {
-			expect(
-				scoreDomain({
-					domain,
-					companyUrl,
-					source: "https://unrelated.example/contact",
-					weights: SUBSTRING_WEIGHTS,
-				}).domainConfidence,
-			).toBe(expected);
-		},
-	);
-
-	test("shows weak substring evidence for unrelated domain names", () => {
+	test("delegates substring overlap and weights the returned score", () => {
+		const calculateSubstringOverlap = vi
+			.fn<SubstringSimilarityScorer["calculateSubstringOverlap"]>()
+			.mockReturnValue(60);
+		const substringSimilarityScorer = {
+			calculateSubstringOverlap,
+		} as unknown as SubstringSimilarityScorer;
 		const result = scoreDomain({
-			domain: "1199funds.org",
-			companyUrl: "www.1199seiubenefits.org",
-			source: "https://unrelated.example/contact",
+			domain: "wonder.com",
+			companyUrl: COMPANY_URL,
 			weights: SUBSTRING_WEIGHTS,
+			passingScore: 60,
+			substringSimilarityScorer,
 		});
 
-		expect(result.domainConfidence).toBe(25);
-		expect(result.verificationResult).toBe(VerificationResult.Fail);
+		expect(calculateSubstringOverlap).toHaveBeenCalledWith(
+			"wonder",
+			"wonderlabs",
+		);
+		expect(result.domainConfidence).toBe(60);
+		expect(result.verificationResult).toBe(VerificationResult.Pass);
 	});
 
 	test("rounds the weighted score up to an integer", () => {
@@ -351,10 +353,13 @@ describe("DomainConfidenceScorer", () => {
 	])("rejects invalid weights %j", (weights) => {
 		expect(
 			() =>
-				new DomainConfidenceScorer({
-					...domainConfidenceScorerConfig,
-					weights,
-				}),
+				new DomainConfidenceScorer(
+					new SubstringSimilarityScorer(substringSimilarityScorerConfig),
+					{
+						...domainConfidenceScorerConfig,
+						weights,
+					},
+				),
 		).toThrow();
 	});
 });

@@ -1,5 +1,9 @@
 import { OCRExtractionConfig, WebsiteFetcherConfig } from "../crawling";
-import { DomainConfidenceScorerConfig, DomainFinderConfig } from "../domain";
+import {
+	DomainConfidenceScorerConfig,
+	DomainFinderConfig,
+	SubstringSimilarityScorerConfig,
+} from "../domain";
 import type { InferredEmailConfidenceScorerConfig } from "../email-inference/InferredEmailConfidenceScorer";
 import type {
 	CompanyWebsiteCollectionConfig,
@@ -56,6 +60,11 @@ export const domainConfidenceScorerConfig: DomainConfidenceScorerConfig = {
 	},
 };
 
+export const substringSimilarityScorerConfig: SubstringSimilarityScorerConfig =
+	{
+		minAllowableDomainLength: 3,
+	};
+
 export const domainFinderConfig: DomainFinderConfig = {
 	numDomainsToReturn: 1,
 };
@@ -77,6 +86,7 @@ export const websiteFetcherConfig: WebsiteFetcherConfig = {
 
 export type Configurables = {
 	domainFinderConfig: DomainFinderConfig;
+	substringSimilarityScorerConfig: SubstringSimilarityScorerConfig;
 	smtpPatternFinderConfig: SMTPPatternFinderConfig;
 	inferredEmailConfidenceScorerConfig: InferredEmailConfidenceScorerConfig;
 	domainConfidenceScorerConfig: DomainConfidenceScorerConfig;

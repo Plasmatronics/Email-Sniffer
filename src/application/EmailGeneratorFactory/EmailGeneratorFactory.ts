@@ -92,11 +92,12 @@ export class EmailGeneratorFactory {
 			fetcher,
 		);
 		const mxRecordRetriever = new MXRecordRetriever();
+		const substringSimilarityScorer = new SubstringSimilarityScorer(
+			configurables.substringSimilarityScorerConfig ??
+				substringSimilarityScorerConfig,
+		);
 		const domainConfidenceScorer = new DomainConfidenceScorer(
-			new SubstringSimilarityScorer(
-				configurables.substringSimilarityScorerConfig ??
-					substringSimilarityScorerConfig,
-			),
+			substringSimilarityScorer,
 			configurables.domainConfidenceScorerConfig ??
 				domainConfidenceScorerConfig,
 		);
@@ -128,6 +129,7 @@ export class EmailGeneratorFactory {
 			webSearchEmailEvidenceCollector,
 			mxRecordRetriever,
 			domainConfidenceScorer,
+			substringSimilarityScorer,
 			configurables.domainFinderConfig ?? domainFinderConfig,
 		);
 		const patternFinder = new PatternFinder(

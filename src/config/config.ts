@@ -67,6 +67,7 @@ export const substringSimilarityScorerConfig: SubstringSimilarityScorerConfig =
 
 export const domainFinderConfig: DomainFinderConfig = {
 	numDomainsToReturn: 1,
+	maxNumberConcurrentMxSearches: 10,
 };
 
 export const smtpPatternFinderConfig: SMTPPatternFinderConfig = {

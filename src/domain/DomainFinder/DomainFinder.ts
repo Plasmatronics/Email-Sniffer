@@ -11,7 +11,7 @@ import {
 	WebSearchCollector,
 } from "../../evidence";
 import { logger } from "../../infrastructure";
-import { getRankedDomains } from "../../utils";
+import { getRankedDomains, getSecondLevelDomain } from "../../utils";
 import { DomainResult } from "./DomainFinder.types";
 import { MXRecordRetriever } from "../../verification";
 import {
@@ -19,9 +19,11 @@ import {
 	VerificationResult,
 } from "../DomainConfidenceScorer";
 import { KnownEmailPattern } from "../../patterns";
+import { SubstringSimilarityScorer } from "../SubstringSimilarityScorer";
 
 export interface DomainFinderConfig {
 	numDomainsToReturn: number;
+	maxNumberConcurrentMxSearches: number;
 }
 
 export interface DomainSearchResults extends AggregatedResults {
@@ -37,6 +39,7 @@ export class DomainFinder {
 		private webSearchEmailEvidenceCollector: WebSearchCollector,
 		private mxRecordRetriever: MXRecordRetriever,
 		private domainConfidenceScorer: DomainConfidenceScorer,
+		private substringSimilarityScorer: SubstringSimilarityScorer,
 		private config: DomainFinderConfig,
 	) {}
 
@@ -111,13 +114,37 @@ export class DomainFinder {
 					evidence,
 					companyUrl,
 				);
+			const totalDomainsSeen = this.getTotalDomainsSeen(domainObservations);
+
+			const companySLD = getSecondLevelDomain(companyUrl);
+			const topKSimilarDomains = new Map(
+				Array.from(domainObservations)
+					.sort(([domainA], [domainB]) => {
+						const domainASLD = getSecondLevelDomain(domainA);
+						const domainBSLD = getSecondLevelDomain(domainB);
+
+						const similarityScoreA =
+							this.substringSimilarityScorer.calculateSubstringOverlap(
+								domainASLD,
+								companySLD,
+							);
+						const similarityScoreB =
+							this.substringSimilarityScorer.calculateSubstringOverlap(
+								domainBSLD,
+								companySLD,
+							);
+
+						return similarityScoreB - similarityScoreA;
+					})
+					.slice(0, this.config.maxNumberConcurrentMxSearches),
+			);
+
 			const preScoreDomainResults = await this.enrichDomainsWithMx(
-				domainObservations,
+				topKSimilarDomains,
 				domainToMxMap,
 				childLogger,
 			);
 
-			const totalDomainsSeen = this.getTotalDomainsSeen(domainObservations);
 			let containsPassableDomain = false;
 			const domainResults: DomainResult[] = preScoreDomainResults.map(
 				(domainInfo) => {

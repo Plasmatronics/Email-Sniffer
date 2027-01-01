@@ -8,10 +8,7 @@ import {
 	VerificationResult,
 } from "./DomainConfidenceScorer.types";
 import { DomainConfidenceScorer } from "./DomainConfidenceScorer";
-import {
-	SubstringSimilarityScorer,
-	type SubstringSimilarityScorerConfig,
-} from "../SubstringSimilarityScorer";
+import { SubstringSimilarityScorer } from "../SubstringSimilarityScorer";
 
 const COMPANY_URL = "https://www.wonderlabs.com";
 const SOURCE_WEIGHTS = {

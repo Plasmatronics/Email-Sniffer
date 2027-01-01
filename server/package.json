@@ -22,7 +22,7 @@
 		"test:integration": "vitest run --config vitest.integration.config.ts",
 		"test:smoke": "vitest run --config vitest.smoke.config.ts",
 		"test:benchmark": "vitest run --config vitest.benchmark.config.ts",
-		"prepare": "husky",
+		"prepare": "cd.. && husky",
 		"typecheck": "tsc --noEmit",
 		"lint": "eslint .",
 		"format": "prettier --write .",

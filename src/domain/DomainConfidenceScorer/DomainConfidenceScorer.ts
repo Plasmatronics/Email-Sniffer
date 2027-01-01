@@ -12,9 +12,9 @@ import {
 } from "../../utils";
 import { logger } from "../../infrastructure";
 import type { Logger } from "pino";
+import { SubstringSimilarityScorer } from "../SubstringSimilarityScorer";
 
 const MAX_SCORE = 100;
-const MIN_ALLOWABLE_DOMAIN_LENGTH = 3;
 
 const FREQUENCY_CONFIDENCE_EXPONENT = 3;
 const ASYMPTOTIC_SAMPLE_SIZE_FACTOR = 0.65;
@@ -22,7 +22,10 @@ const ASYMPTOTIC_SAMPLE_SIZE_FACTOR = 0.65;
 export class DomainConfidenceScorer {
 	private readonly serviceName = "DomainConfidenceScorer";
 
-	constructor(private config: DomainConfidenceScorerConfig) {
+	constructor(
+		private substringSimilarityScorer: SubstringSimilarityScorer,
+		private config: DomainConfidenceScorerConfig,
+	) {
 		const normalizedWeights = normalizeWeights(config.weights);
 		const normalizedPassingScore = clampScore(config.passingScore);
 		this.config = {
@@ -74,8 +77,10 @@ export class DomainConfidenceScorer {
 				childLogger,
 			) * this.config.weights.frequencyWeight;
 		const substringContribution =
-			this.calculateSubstringContribution(candidateSLD, companySLD) *
-			this.config.weights.substringWeight;
+			this.substringSimilarityScorer.calculateSubstringOverlap(
+				candidateSLD,
+				companySLD,
+			) * this.config.weights.substringWeight;
 		const mxContribution =
 			this.calculateMxContribution(mxRecordsExist) *
 			this.config.weights.mxWeight;
@@ -189,59 +194,6 @@ export class DomainConfidenceScorer {
 			totalDomainEncounters > 0 &&
 			timesEncountered <= totalDomainEncounters
 		);
-	}
-
-	private calculateSubstringContribution(
-		unverifiedSLD: string,
-		companyUrlSLD: string,
-	): number {
-		const shorterStr =
-			companyUrlSLD.length > unverifiedSLD.length
-				? unverifiedSLD
-				: companyUrlSLD;
-		const longerStr =
-			companyUrlSLD.length > unverifiedSLD.length
-				? companyUrlSLD
-				: unverifiedSLD;
-		if (shorterStr.length < MIN_ALLOWABLE_DOMAIN_LENGTH) {
-			return shorterStr === longerStr ? MAX_SCORE : 0;
-		}
-
-		return this.findLongestCommonSubstringPercentage(shorterStr, longerStr);
-	}
-
-	private findLongestCommonSubstringPercentage(
-		shorterStr: string,
-		longerStr: string,
-	): number {
-		const cache: Record<string, number> = {};
-		let maxOverlap = 0;
-
-		const dfs = (shortCursor: number, longCursor: number): number => {
-			if (shortCursor === shorterStr.length || longCursor === longerStr.length)
-				return 0;
-
-			const key = `${shortCursor}-${longCursor}`;
-			if (key in cache) return cache[key]!;
-
-			let curOverlap = 0;
-
-			if (shorterStr[shortCursor] === longerStr[longCursor])
-				curOverlap = 1 + dfs(shortCursor + 1, longCursor + 1);
-
-			maxOverlap = Math.max(maxOverlap, curOverlap);
-			cache[key] = curOverlap;
-
-			return curOverlap;
-		};
-
-		for (let shortCursor = 0; shortCursor < shorterStr.length; shortCursor++) {
-			for (let longCursor = 0; longCursor < longerStr.length; longCursor++) {
-				dfs(shortCursor, longCursor);
-			}
-		}
-
-		return (maxOverlap / longerStr.length) * 100;
 	}
 
 	private normalizeUrlToDomain(url: string): string {

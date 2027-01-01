@@ -7,6 +7,7 @@ import {
 	smtpPatternFinderConfig,
 	ocrPdfExtractionStrategyConfig,
 	slidingWindowPatternInferenceStrategyConfig,
+	substringSimilarityScorerConfig,
 	webSearcherConfig,
 	webSearcherQueryAddons,
 } from "../../config";
@@ -18,7 +19,11 @@ import {
 	TextExtractionStrategy,
 	WebsiteEmailCrawler,
 } from "../../crawling";
-import { DomainConfidenceScorer, DomainFinder } from "../../domain";
+import {
+	DomainConfidenceScorer,
+	DomainFinder,
+	SubstringSimilarityScorer,
+} from "../../domain";
 import {
 	DomainAndPatternAggregator,
 	InferredEmailConfidenceScorer,
@@ -87,7 +92,12 @@ export class EmailGeneratorFactory {
 			fetcher,
 		);
 		const mxRecordRetriever = new MXRecordRetriever();
+		const substringSimilarityScorer = new SubstringSimilarityScorer(
+			configurables.substringSimilarityScorerConfig ??
+				substringSimilarityScorerConfig,
+		);
 		const domainConfidenceScorer = new DomainConfidenceScorer(
+			substringSimilarityScorer,
 			configurables.domainConfidenceScorerConfig ??
 				domainConfidenceScorerConfig,
 		);
@@ -119,6 +129,7 @@ export class EmailGeneratorFactory {
 			webSearchEmailEvidenceCollector,
 			mxRecordRetriever,
 			domainConfidenceScorer,
+			substringSimilarityScorer,
 			configurables.domainFinderConfig ?? domainFinderConfig,
 		);
 		const patternFinder = new PatternFinder(

@@ -14,6 +14,7 @@ import type { DomainConfidenceScorer } from "../DomainConfidenceScorer";
 import { VerificationResult } from "../DomainConfidenceScorer";
 import { DomainFinder } from "./DomainFinder";
 import { EmailPattern } from "../../patterns";
+import { SubstringSimilarityScorer } from "../SubstringSimilarityScorer";
 
 const COMPANY_URL = "https://example.com";
 
@@ -34,7 +35,7 @@ function observation(
 	return { domain, count, source };
 }
 
-function createFinder() {
+function createFinder(maxNumberConcurrentMxSearches = 10) {
 	const companyWebsiteCollector = {
 		collect: vi.fn(),
 	} as unknown as CompanyWebsiteCollector;
@@ -64,7 +65,8 @@ function createFinder() {
 			webSearchCollector,
 			mxRecordRetriever,
 			domainConfidenceScorer,
-			{ numDomainsToReturn: 2 },
+			new SubstringSimilarityScorer({ minAllowableDomainLength: 3 }),
+			{ numDomainsToReturn: 2, maxNumberConcurrentMxSearches },
 		),
 		companyWebsiteCollector,
 		webSearchCollector,
@@ -372,6 +374,67 @@ describe("DomainFinder", () => {
 			10,
 			16,
 			false,
+		);
+	});
+
+	test("looks up MX records only for the top K most similar domains", async () => {
+		const { finder, companyWebsiteCollector, aggregator, mxRecordRetriever } =
+			createFinder(2);
+		vi.mocked(companyWebsiteCollector.collect).mockResolvedValue([
+			createEvidence(COMPANY_URL + "/contact"),
+		]);
+		vi.mocked(aggregator.aggregateEvidence).mockReturnValue(
+			aggregation([
+				observation("unrelated.org", 1),
+				observation("example.net", 1),
+				observation("myexample.org", 1),
+			]),
+		);
+		vi.mocked(mxRecordRetriever.findMXRecords).mockResolvedValue([
+			"mx.example.net",
+		]);
+
+		await finder.findDomains(COMPANY_URL);
+
+		expect(
+			vi
+				.mocked(mxRecordRetriever.findMXRecords)
+				.mock.calls.map(([domain]) => domain)
+				.sort(),
+		).toEqual(["example.net", "myexample.org"]);
+	});
+
+	test("uses all domain observations in the frequency-score denominator", async () => {
+		const {
+			finder,
+			companyWebsiteCollector,
+			aggregator,
+			mxRecordRetriever,
+			domainConfidenceScorer,
+		} = createFinder(2);
+		vi.mocked(companyWebsiteCollector.collect).mockResolvedValue([
+			createEvidence(COMPANY_URL + "/contact"),
+		]);
+		vi.mocked(aggregator.aggregateEvidence).mockReturnValue(
+			aggregation([
+				observation("example.net", 2),
+				observation("myexample.org", 3),
+				observation("unrelated.org", 5),
+			]),
+		);
+		vi.mocked(mxRecordRetriever.findMXRecords).mockResolvedValue([
+			"mx.example.net",
+		]);
+
+		await finder.findDomains(COMPANY_URL);
+
+		expect(domainConfidenceScorer.scoreDomain).toHaveBeenCalledWith(
+			COMPANY_URL + "/contact",
+			"example.net",
+			COMPANY_URL,
+			2,
+			10,
+			true,
 		);
 	});
 

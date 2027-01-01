@@ -99,7 +99,10 @@ describe("EmailGeneratorFactory", () => {
 	test("factory passes through custom configuration overrides", () => {
 		const { fetcher, ocrClient } = createFactoryDependencies();
 		const configurables: Partial<Configurables> = {
-			domainFinderConfig: { numDomainsToReturn: 3 },
+			domainFinderConfig: {
+				numDomainsToReturn: 3,
+				maxNumberConcurrentMxSearches: 1,
+			},
 			smtpPatternFinderConfig: {
 				catchAllEmailLocalPart: "override-catch-all",
 				emailScoringConfig: {

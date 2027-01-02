@@ -16,6 +16,7 @@ export interface EnvConfig {
 	smokeTestFirstName?: string;
 	smokeTestLastName?: string;
 	pdfParserSmokeTestLiveUrl?: string;
+	logPretty?: boolean;
 }
 
 export function loadEnv(): Readonly<EnvConfig> {
@@ -33,6 +34,7 @@ export function loadEnv(): Readonly<EnvConfig> {
 		SMOKE_TEST_LAST_NAME: smokeTestLastName,
 		PDF_PARSER_SMOKE_TEST_LIVE_URL: pdfParserSmokeTestLiveUrl,
 		TESSERACT_CACHE_PATH: tesseractCachePath,
+		LOG_PRETTY: logPretty,
 	} = process.env;
 
 	if (!fromEmail)
@@ -70,5 +72,6 @@ export function loadEnv(): Readonly<EnvConfig> {
 		logLevel: logLevel ?? "info",
 		runLiveBenchmark: runLiveBenchmark ?? "false",
 		tesseractCachePath,
+		logPretty: Boolean(logPretty ?? "true"),
 	});
 }

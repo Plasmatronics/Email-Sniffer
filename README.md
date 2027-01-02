@@ -39,6 +39,7 @@ Create a .env file and transfer the mocked variables from the example .env to yo
 | `SMOKE_TEST_LAST_NAME`           | Url for smoke tests. `optional`                             |
 | `PDF_PARSER_SMOKE_TEST_LIVE_URL` | Live PDF URL for PDF parser integration testing. `optional` |
 | `TESSERACT_CACHE_PATH`           | path for cache created by tesseract.js (OCR).               |
+| `LOG_PRETTY`                     | Boolean indicating wether logs should be pretty `optional`  |
 
 ## Run the server
 

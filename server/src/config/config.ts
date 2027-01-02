@@ -53,10 +53,10 @@ export const smtpInferredEmailConfidenceScorerConfig: InferredEmailConfidenceSco
 export const domainConfidenceScorerConfig: DomainConfidenceScorerConfig = {
 	passingScore: 70,
 	weights: {
-		sourceWeight: 26,
-		frequencyWeight: 36,
-		substringWeight: 20,
-		mxWeight: 18,
+		sourceWeight: 10,
+		frequencyWeight: 16,
+		substringWeight: 60,
+		mxWeight: 14,
 	},
 };
 

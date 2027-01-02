@@ -92,27 +92,60 @@ describe("DomainConfidenceScorer", () => {
 		expect(result.verificationResult).toBe(VerificationResult.Pass);
 	});
 
-	test("rounds the weighted score up to an integer", () => {
-		const result = scoreDomain({
-			timesEncountered: 3,
-			totalDomainEncounters: 4,
-		});
-
-		expect(result.domainConfidence).toBe(68);
-	});
-
 	test.each([
 		[10, VerificationResult.Fail],
-		[30, VerificationResult.Pass],
+		[40, VerificationResult.Pass],
 	])(
 		"applies the default configuration to %s/40 encounters",
 		(timesEncountered, expected) => {
 			expect(
-				scoreDomain({ timesEncountered, totalDomainEncounters: 40 })
-					.verificationResult,
+				scoreDomain({
+					source: "https://unrelated.example/contact",
+					domain: "wonderlabs.com",
+					timesEncountered,
+					totalDomainEncounters: 40,
+				}).verificationResult,
 			).toBe(expected);
 		},
 	);
+
+	test.each([
+		["wonderlabs.com", 60],
+		["wonderlab.com", 54],
+	])(
+		"awards %s substring similarity under the configured weights",
+		(domain, expected) => {
+			expect(
+				scoreDomain({
+					source: "https://unrelated.example/contact",
+					domain,
+					timesEncountered: 0,
+					totalDomainEncounters: 0,
+					mxRecordsExist: false,
+				}),
+			).toEqual({
+				domain,
+				domainConfidence: expected,
+				verificationResult: VerificationResult.Fail,
+			});
+		},
+	);
+
+	test("MX evidence lets an exact SLD match pass the threshold", () => {
+		expect(
+			scoreDomain({
+				source: "https://unrelated.example/contact",
+				domain: "wonderlabs.com",
+				timesEncountered: 0,
+				totalDomainEncounters: 0,
+				mxRecordsExist: true,
+			}),
+		).toEqual({
+			domain: "wonderlabs.com",
+			domainConfidence: 74,
+			verificationResult: VerificationResult.Pass,
+		});
+	});
 
 	test.each([
 		["/contact", 100],
@@ -222,7 +255,7 @@ describe("DomainConfidenceScorer", () => {
 			mxRecordsExist: true,
 		});
 
-		expect(result.domainConfidence).toBe(58);
+		expect(result.domainConfidence).toBe(43);
 		expect(result.verificationResult).toBe(VerificationResult.Fail);
 	});
 
@@ -257,7 +290,7 @@ describe("DomainConfidenceScorer", () => {
 				timesEncountered: 2,
 				totalDomainEncounters: 1,
 			}).domainConfidence,
-		).toBe(38);
+		).toBe(46);
 	});
 
 	test.each([
@@ -291,7 +324,7 @@ describe("DomainConfidenceScorer", () => {
 	});
 
 	test("normalizes percentage weights before combining evidence", () => {
-		expect(scoreDomain().domainConfidence).toBe(60);
+		expect(scoreDomain().domainConfidence).toBe(56);
 	});
 
 	test("adds MX confidence when MX records exist", () => {
@@ -305,7 +338,7 @@ describe("DomainConfidenceScorer", () => {
 				mxRecordsExist: true,
 				weights: domainConfidenceScorerConfig.weights,
 			}).domainConfidence,
-		).toBe(85);
+		).toBe(55);
 	});
 
 	test("does not add MX confidence when no MX records exist", () => {
@@ -319,7 +352,7 @@ describe("DomainConfidenceScorer", () => {
 				mxRecordsExist: false,
 				weights: domainConfidenceScorerConfig.weights,
 			}).domainConfidence,
-		).toBe(67);
+		).toBe(41);
 	});
 
 	test("caps a rounded score at 100", () => {
